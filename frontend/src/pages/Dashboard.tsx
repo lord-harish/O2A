@@ -15,7 +15,7 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { getApiErrorMessage } from '@/utils/format';
 
 export default function Dashboard() {
-  const { user, hasAnyRole } = useAuth();
+  const { user, authProvider, hasAnyRole } = useAuth();
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['dashboard-stats'],
@@ -116,7 +116,10 @@ export default function Dashboard() {
           </div>
           <div className="flex items-center gap-2.5 text-slate-700">
             <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-            <span>Authentication active</span>
+            <span>
+              Authentication active (
+              {authProvider === 'firebase' ? 'Firebase Auth' : 'Local JWT'})
+            </span>
           </div>
           <div className="flex items-center gap-2.5 text-slate-700">
             <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />

@@ -79,6 +79,7 @@ class UserDetailResponse(BaseModel):
     name: str
     email: str
     phone: str | None = None
+    firebase_uid: str | None = None
     roles: list[str] = []
     is_active: bool
     last_login_at: datetime | None = None

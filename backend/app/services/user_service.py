@@ -6,6 +6,11 @@ from fastapi import HTTPException, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.firebase import (
+    create_firebase_user_if_configured,
+    sync_firebase_custom_claims,
+    sync_firebase_user_status,
+)
 from app.core.security import get_password_hash
 from app.models.user import Role, User, UserRole
 from app.schemas.user import UserCreate, UserUpdate
@@ -65,12 +70,20 @@ def create_user(db: Session, data: UserCreate) -> User:
             detail="One or more specified roles do not exist",
         )
 
+    fb_uid = create_firebase_user_if_configured(
+        email=email_lower,
+        password=data.password,
+        display_name=data.name,
+        roles=data.roles,
+    )
+
     user = User(
         id=str(uuid4()),
         name=data.name,
         email=email_lower,
         phone=data.phone,
         password_hash=get_password_hash(data.password),
+        firebase_uid=fb_uid,
         is_active=True,
     )
     db.add(user)
@@ -102,6 +115,7 @@ def update_user(db: Session, user_id: str, data: UserUpdate) -> User:
         db.query(UserRole).filter(UserRole.user_id == user.id).delete()
         for role in role_records:
             db.add(UserRole(id=str(uuid4()), user_id=user.id, role_id=role.id))
+        sync_firebase_custom_claims(user.firebase_uid, data.roles)
 
     db.commit()
     return get_user(db, user.id)  # type: ignore[return-value]
@@ -113,5 +127,6 @@ def update_user_status(db: Session, user_id: str, is_active: bool) -> User:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
 
     user.is_active = is_active
+    sync_firebase_user_status(user.firebase_uid, is_active)
     db.commit()
     return get_user(db, user.id)  # type: ignore[return-value]

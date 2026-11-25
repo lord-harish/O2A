@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 480
     CORS_ORIGINS: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    FIREBASE_PROJECT_ID: str = "o2a-f25ff"
+    FIREBASE_CREDENTIALS_PATH: str | None = None
+    FIREBASE_SERVICE_ACCOUNT_JSON: str | None = None
 
     model_config = SettingsConfigDict(
         env_file=(str(BACKEND_DIR / ".env"), str(BACKEND_DIR.parent / ".env")),

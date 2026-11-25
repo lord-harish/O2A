@@ -3,6 +3,7 @@ export interface User {
   name: string;
   email: string;
   phone: string | null;
+  firebase_uid?: string | null;
   roles: string[];
   is_active: boolean;
   last_login_at?: string | null;

@@ -21,7 +21,7 @@ Small food manufacturers commonly struggle with disconnected spreadsheets across
 - **Frontend:** React + TypeScript + Vite + Tailwind CSS + TanStack Query + React Hook Form + Zod (desktop-first admin/production workspace, responsive mobile navigation for field salesmen).
 - **Backend:** FastAPI + SQLAlchemy 2.0 + Pydantic v2 + Alembic, with strict separation between API routers, Pydantic validation schemas, business-logic services, and ORM models.
 - **Database:** PostgreSQL (production via Docker Compose) / SQLite (local development fallback).
-- **Authentication & Audit:** bcrypt password hashing, stateless JWT bearer authentication, RBAC role enforcement (`RoleChecker`), and immutable `audit_logs` records for security and master-data changes.
+- **Authentication & Audit:** Google Firebase Authentication (Email/Password + Google Sign-In + Password Reset) with backend Firebase ID token verification, O2A RBAC role enforcement (`RoleChecker` + optional Firebase custom claims sync), bcrypt fallback for local dev, and immutable `audit_logs` records.
 
 ---
 
@@ -119,6 +119,15 @@ docker compose up -d
 | `ALGORITHM` | JWT signing algorithm | `HS256` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Token expiry in minutes | `480` |
 | `CORS_ORIGINS` | Allowed frontend origins | `["http://localhost:5173"]` |
+| `FIREBASE_PROJECT_ID` | Firebase Project ID for ID token verification | `o2a-f25ff` |
+| `FIREBASE_CREDENTIALS_PATH` | Optional path to Firebase service account JSON (for custom claims & user sync) | `None` |
+
+### Firebase Console Setup
+
+1. In Firebase Console (`o2a-f25ff`), open **Authentication → Sign-in method** and enable **Email/Password** and **Google**.
+2. Create users in Firebase Authentication matching O2A user emails (e.g., `admin@o2a.com`), or sign in with Google using an email provisioned by an Admin in O2A User Management.
+3. On first Firebase sign-in, O2A automatically verifies the Firebase ID token, links `firebase_uid` to the provisioned user record, and enforces O2A RBAC roles.
+4. *(Optional)* Download a Firebase service account JSON key and set `FIREBASE_CREDENTIALS_PATH` in `.env` to enable automatic custom-claims role sync and user status sync via `firebase-admin`.
 
 ---
 

@@ -8,11 +8,23 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class FirebaseLoginRequest(BaseModel):
+    id_token: str
+
+    @field_validator("id_token")
+    @classmethod
+    def token_non_empty(cls, v: str) -> str:
+        if not v or not v.strip():
+            raise ValueError("Firebase ID token is required")
+        return v.strip()
+
+
 class UserResponse(BaseModel):
     id: str
     name: str
     email: str
     phone: str | None = None
+    firebase_uid: str | None = None
     roles: list[str] = []
     is_active: bool
 

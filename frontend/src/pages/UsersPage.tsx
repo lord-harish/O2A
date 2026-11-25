@@ -88,6 +88,15 @@ export default function UsersPage() {
       ),
     },
     {
+      key: 'firebase_uid',
+      header: 'Firebase Auth',
+      render: (u) => (
+        <Badge variant={u.firebase_uid ? 'success' : 'default'}>
+          {u.firebase_uid ? 'Linked' : 'Not Linked'}
+        </Badge>
+      ),
+    },
+    {
       key: 'is_active',
       header: 'Status',
       render: (u) => (

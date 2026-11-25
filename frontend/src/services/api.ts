@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { firebaseAuth } from '@/config/firebase';
 
 const api = axios.create({
   baseURL: '/api',
@@ -7,7 +8,16 @@ const api = axios.create({
   },
 });
 
-api.interceptors.request.use((config) => {
+api.interceptors.request.use(async (config) => {
+  // Prefer a fresh Firebase ID token when a Firebase session is active
+  const firebaseUser = firebaseAuth.currentUser;
+  if (firebaseUser) {
+    const idToken = await firebaseUser.getIdToken();
+    localStorage.setItem('o2a_token', idToken);
+    config.headers.Authorization = `Bearer ${idToken}`;
+    return config;
+  }
+
   const token = localStorage.getItem('o2a_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -20,7 +30,11 @@ api.interceptors.response.use(
   (error) => {
     const status = error?.response?.status;
     const requestUrl = String(error?.config?.url ?? '');
-    if (status === 401 && !requestUrl.includes('/auth/login')) {
+    if (
+      status === 401 &&
+      !requestUrl.includes('/auth/login') &&
+      !requestUrl.includes('/auth/firebase')
+    ) {
       localStorage.removeItem('o2a_token');
       if (window.location.pathname !== '/login') {
         window.location.href = '/login';
