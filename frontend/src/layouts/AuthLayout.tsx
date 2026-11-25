@@ -1,12 +1,16 @@
 import { Link, Outlet } from 'react-router-dom';
 import { AuthShowcase } from '@/components/auth/AuthShowcase';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 
 export function AuthLayout() {
   return (
     <div className="min-h-screen flex bg-[#F1F3F5]">
       <AuthShowcase />
 
-      <div className="flex-1 flex flex-col justify-center items-center p-5 sm:p-8 lg:p-12">
+      <div className="flex-1 flex flex-col justify-center items-center p-5 sm:p-8 lg:p-12 relative">
+        <div className="absolute top-4 right-5 sm:top-6 sm:right-8">
+          <ThemeToggle />
+        </div>
         <div className="w-full max-w-md">
           {/* Compact mobile brand header */}
           <div className="text-center mb-6 lg:hidden">

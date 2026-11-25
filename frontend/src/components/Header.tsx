@@ -2,6 +2,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { MenuIcon } from '@/components/ui/Icons';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 
 interface HeaderProps {
   onMenuToggle: () => void;
@@ -33,6 +34,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
       </div>
 
       <div className="flex items-center gap-3">
+        <ThemeToggle />
         {user && (
           <div className="flex items-center gap-2.5 text-right">
             <div className="hidden sm:block">

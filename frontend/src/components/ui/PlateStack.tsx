@@ -3,6 +3,7 @@
 
 import * as React from 'react';
 import { useEffect, useRef } from 'react';
+import { useTheme } from '@/contexts/ThemeContext';
 
 /* --------------------------------------------------------------- constants */
 
@@ -781,6 +782,8 @@ export function PlateStackLoader({
   size = 112,
   className = '',
 }: PlateStackLoaderProps) {
+  const { isDark } = useTheme();
+
   return (
     <div
       role="status"
@@ -793,8 +796,8 @@ export function PlateStackLoader({
       >
         <PlateStack
           background="transparent"
-          baseColor="#1E3A5F"
-          accentColor="#DCE7F3"
+          baseColor={isDark ? '#4A73A8' : '#1E3A5F'}
+          accentColor={isDark ? '#F8FAFC' : '#DCE7F3'}
           distance={9}
           speed={71}
           style={{ minWidth: 0, minHeight: 0, width: '100%', height: '100%' }}

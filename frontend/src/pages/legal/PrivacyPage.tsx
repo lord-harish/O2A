@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 
 export default function PrivacyPage() {
   return (
@@ -14,12 +15,15 @@ export default function PrivacyPage() {
               Template Privacy Notice - Pending Organization Legal Review
             </p>
           </div>
-          <Link
-            to="/login"
-            className="px-3.5 py-2 rounded border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            Back to Sign In
-          </Link>
+          <div className="flex items-center gap-2.5">
+            <ThemeToggle />
+            <Link
+              to="/login"
+              className="px-3.5 py-2 rounded border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Back to Sign In
+            </Link>
+          </div>
         </div>
 
         <section className="space-y-2 text-sm text-slate-700 leading-relaxed">
