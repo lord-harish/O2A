@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from io import BytesIO
 from uuid import uuid4
@@ -18,7 +18,7 @@ from app.models.dispatch import Dispatch
 from app.models.invoice import Invoice, InvoiceItem
 from app.models.sales_order import SalesOrder, SalesOrderItem
 from app.schemas.invoice import InvoiceCreate, InvoiceItemResponse, InvoiceResponse
-from app.services import audit_service, company_service, stock_service
+from app.services import audit_service, company_service, receivable_service, stock_service
 
 
 def _generate_invoice_number(db: Session, prefix: str, financial_year: str) -> str:
@@ -69,6 +69,7 @@ def serialize_invoice(db: Session, invoice: Invoice) -> InvoiceResponse:
             )
         )
 
+    fin = receivable_service.get_invoice_financials(db, invoice)
     return InvoiceResponse(
         id=invoice.id,
         invoice_number=invoice.invoice_number,
@@ -79,6 +80,7 @@ def serialize_invoice(db: Session, invoice: Invoice) -> InvoiceResponse:
         customer_gstin=invoice.customer.gstin if invoice.customer else None,
         customer_state=invoice.customer.state if invoice.customer else None,
         invoice_date=invoice.invoice_date,
+        due_date=fin["due_date"],
         financial_year=invoice.financial_year,
         place_of_supply=invoice.place_of_supply,
         taxable_value=float(invoice.taxable_value),
@@ -87,6 +89,10 @@ def serialize_invoice(db: Session, invoice: Invoice) -> InvoiceResponse:
         igst_amount=float(invoice.igst_amount),
         total_tax=float(invoice.total_tax),
         grand_total=float(invoice.grand_total),
+        paid_amount=float(fin["paid_amount"]),
+        credited_amount=float(fin["credited_amount"]),
+        outstanding_amount=float(fin["outstanding_amount"]),
+        payment_status=fin["payment_status"],
         status=invoice.status,
         share_token=invoice.share_token,
         cancellation_reason=invoice.cancellation_reason,
@@ -187,6 +193,7 @@ def create_invoice_from_order(
     company = company_service.get_or_create_company_settings(db)
     inv_number = _generate_invoice_number(db, company.invoice_prefix, company.financial_year)
     inv_date = payload.invoice_date or date.today()
+    due_date = payload.due_date or (inv_date + timedelta(days=int(getattr(company, "default_payment_terms_days", 30) or 30)))
     place_of_supply = order.customer.state or company.company_state
 
     total_tax = (
@@ -202,6 +209,7 @@ def create_invoice_from_order(
             sales_order_id=order.id,
             customer_id=order.customer_id,
             invoice_date=inv_date,
+            due_date=due_date,
             financial_year=company.financial_year,
             place_of_supply=place_of_supply,
             taxable_value=order.taxable_value,

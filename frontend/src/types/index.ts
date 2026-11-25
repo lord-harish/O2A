@@ -181,6 +181,7 @@ export interface CompanySettings {
   invoice_prefix: string;
   financial_year: string;
   production_variance_tolerance: number;
+  default_payment_terms_days: number;
   updated_at: string;
 }
 
@@ -335,6 +336,7 @@ export interface Invoice {
   customer_gstin: string | null;
   customer_state: string | null;
   invoice_date: string;
+  due_date: string | null;
   financial_year: string;
   place_of_supply: string;
   taxable_value: number;
@@ -343,7 +345,11 @@ export interface Invoice {
   igst_amount: number;
   total_tax: number;
   grand_total: number;
-  status: 'POSTED' | 'CANCELLED';
+  paid_amount: number;
+  credited_amount: number;
+  outstanding_amount: number;
+  payment_status: 'UNPAID' | 'PARTIALLY_PAID' | 'PAID' | 'OVERDUE' | 'CANCELLED' | 'CREDITED';
+  status: 'POSTED' | 'CANCELLED' | 'CREDITED';
   share_token: string;
   cancellation_reason: string | null;
   cancelled_at: string | null;
@@ -557,4 +563,282 @@ export interface PaginatedResponse<T> {
 
 export interface ApiError {
   detail: string;
+}
+
+export interface PaymentAllocation {
+  id: string;
+  payment_id: string;
+  invoice_id: string;
+  invoice_number: string | null;
+  invoice_date: string | null;
+  invoice_total: number;
+  allocated_amount: number;
+  allocated_at: string;
+}
+
+export interface Payment {
+  id: string;
+  payment_number: string;
+  customer_id: string;
+  customer_code: string | null;
+  customer_name: string | null;
+  payment_date: string;
+  amount: number;
+  allocated_amount: number;
+  unallocated_amount: number;
+  payment_method: 'CASH' | 'BANK_TRANSFER' | 'UPI' | 'CHEQUE' | 'CARD' | 'OTHER';
+  reference_number: string | null;
+  bank_cash_account: string | null;
+  notes: string | null;
+  status: 'DRAFT' | 'POSTED' | 'CANCELLED';
+  reversal_of_id: string | null;
+  posted_at: string | null;
+  cancellation_reason: string | null;
+  cancelled_at: string | null;
+  created_by: string | null;
+  allocations: PaymentAllocation[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreditNote {
+  id: string;
+  credit_note_number: string;
+  invoice_id: string;
+  invoice_number: string | null;
+  customer_id: string | null;
+  customer_name: string | null;
+  credit_note_date: string;
+  credit_type: 'FINANCIAL' | 'SALES_RETURN';
+  reason: string;
+  taxable_amount: number;
+  cgst_amount: number;
+  sgst_amount: number;
+  igst_amount: number;
+  total_amount: number;
+  restock_items: boolean;
+  status: 'DRAFT' | 'POSTED' | 'CANCELLED';
+  posted_at: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface CustomerReceivableRow {
+  customer_id: string;
+  customer_code: string;
+  customer_name: string;
+  customer_type: string;
+  invoice_count: number;
+  invoiced_total: number;
+  credited_total: number;
+  paid_total: number;
+  outstanding_total: number;
+  overdue_total: number;
+  unallocated_payments: number;
+}
+
+export interface InvoiceReceivableRow {
+  invoice_id: string;
+  invoice_number: string;
+  invoice_date: string;
+  due_date: string;
+  customer_id: string;
+  customer_name: string;
+  grand_total: number;
+  credited_amount: number;
+  paid_amount: number;
+  outstanding_amount: number;
+  payment_status: string;
+  days_overdue: number;
+}
+
+export interface ReceivableSummary {
+  as_of_date: string;
+  total_outstanding: number;
+  total_overdue: number;
+  total_collected: number;
+  customers: CustomerReceivableRow[];
+  invoices: InvoiceReceivableRow[];
+}
+
+export interface AgeingBucketRow {
+  customer_id: string;
+  customer_code: string;
+  customer_name: string;
+  current: number;
+  days_1_30: number;
+  days_31_60: number;
+  days_61_90: number;
+  days_90_plus: number;
+  total: number;
+}
+
+export interface ReceivableAgeingReport {
+  as_of_date: string;
+  items: AgeingBucketRow[];
+  grand_total: {
+    current: number;
+    days_1_30: number;
+    days_31_60: number;
+    days_61_90: number;
+    days_90_plus: number;
+    total: number;
+  };
+}
+
+export interface CustomerStatementEntry {
+  date: string;
+  document_type: 'INVOICE' | 'PAYMENT' | 'CREDIT_NOTE';
+  document_id: string;
+  document_number: string;
+  description: string;
+  debit: number;
+  credit: number;
+  balance: number;
+}
+
+export interface CustomerStatement {
+  customer_id: string;
+  customer_code: string;
+  customer_name: string;
+  customer_gstin: string | null;
+  opening_balance: number;
+  closing_balance: number;
+  entries: CustomerStatementEntry[];
+}
+
+export interface OwnerDashboard {
+  sales: {
+    today_date: string;
+    today_orders: number;
+    today_sales: number;
+    pending_approval: number;
+    approved_ready_for_invoice: number;
+    ready_for_dispatch: number;
+    dispatched: number;
+    posted_invoices_total: number;
+    posted_dispatches_total: number;
+  };
+  inventory: {
+    low_stock_count: number;
+    low_stock_items: {
+      item_type: string;
+      item_id: string;
+      item_code: string;
+      item_name: string;
+      current_quantity: number;
+      unit: string;
+      reorder_level: number;
+    }[];
+    finished_goods_on_hand: number;
+    finished_goods_summary: FinishedGoodStockSummary[];
+    valuation: {
+      raw_materials: number;
+      packaging: number;
+      finished_goods: number;
+      total: number;
+    };
+  };
+  production: {
+    today_production_runs: number;
+    today_good_output: number;
+    total_runs_posted: number;
+    total_good_output: number;
+    total_wastage: number;
+    avg_cost_per_packet: number;
+    variance_alert_count: number;
+    high_alerts: number;
+    medium_alerts: number;
+    variance_alerts: {
+      production_run_id: string;
+      production_number: string;
+      product_name: string;
+      type: string;
+      label: string;
+      variance_pct: number;
+      severity: string;
+    }[];
+    product_margins: {
+      product_id: string;
+      product_code: string;
+      product_name: string;
+      latest_production_number: string;
+      cost_per_packet: number;
+      selling_price: number;
+      margin_per_packet: number;
+      margin_pct: number;
+    }[];
+  };
+  receivables: {
+    today_collections: number;
+    total_collected: number;
+    total_outstanding: number;
+    total_overdue: number;
+    ageing_buckets: {
+      current: number;
+      days_1_30: number;
+      days_31_60: number;
+      days_61_90: number;
+      days_90_plus: number;
+      total: number;
+    };
+    top_customers: CustomerReceivableRow[];
+  };
+  audit: {
+    healthy: boolean;
+    overall_status: string;
+    checks: { key: string; label: string; status: string; issue_count: number }[];
+  };
+  posted_purchases: number;
+}
+
+export interface ReconciliationCheck {
+  key: string;
+  label: string;
+  status: 'OK' | 'MISMATCH';
+  checked_count: number;
+  issue_count: number;
+  issues: { entity_type: string; entity_id: string; reference: string; detail: string }[];
+}
+
+export interface SystemReconciliationReport {
+  checked_at: string;
+  healthy: boolean;
+  overall_status: string;
+  checks: ReconciliationCheck[];
+}
+
+export interface MonthEndReport {
+  year: number;
+  month: number;
+  period_label: string;
+  date_from: string;
+  date_to: string;
+  summary: Record<string, number>;
+  checklist: { key: string; label: string; passed: boolean }[];
+  reconciliation: SystemReconciliationReport;
+  ready_for_audit: boolean;
+  status_label: string;
+}
+
+export interface AuditSummaryReport {
+  period: string;
+  year: number;
+  month: number;
+  sales: { invoices: number; taxable_sales: number; gst: number; gross_sales: number };
+  purchases: { purchase_count: number; purchase_value: number };
+  production: { runs: number; good_output: number; variance_alerts: number };
+  inventory: { raw_materials_value: number; packaging_value: number; finished_goods_value: number };
+  collections: { collected: number };
+  receivables: { outstanding: number; overdue: number; ageing_buckets: Record<string, number> };
+  checklist: { key: string; label: string; passed: boolean }[];
+  ready_for_audit: boolean;
+  status_label: string;
+}
+
+export interface DocumentTrace {
+  entity_type: string;
+  entity_id: string;
+  chain: { step: string; entity_type: string; id: string; reference: string; status: string }[];
+  audit_events: { id: string; action: string; user_name: string; timestamp: string; new_values: Record<string, unknown> | null }[];
 }

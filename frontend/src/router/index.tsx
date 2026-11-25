@@ -39,6 +39,13 @@ import ProductionForm from '@/pages/production/ProductionForm';
 import ProductionDetail from '@/pages/production/ProductionDetail';
 import InventoryLedgerPage from '@/pages/inventory/InventoryLedgerPage';
 import ProductionReportsPage from '@/pages/reports/ProductionReportsPage';
+import PaymentList from '@/pages/payments/PaymentList';
+import PaymentForm from '@/pages/payments/PaymentForm';
+import PaymentDetail from '@/pages/payments/PaymentDetail';
+import ReceivablesPage from '@/pages/payments/ReceivablesPage';
+import CustomerStatementPage from '@/pages/payments/CustomerStatementPage';
+import ReconciliationPage from '@/pages/audit/ReconciliationPage';
+import MonthEndPage from '@/pages/audit/MonthEndPage';
 
 function ProtectedRoute({ allowedRoles }: { allowedRoles?: string[] }) {
   const { loading, isAuthenticated, hasAnyRole } = useAuth();
@@ -153,6 +160,15 @@ export default function AppRouter() {
           </Route>
           <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'AUDITOR', 'OWNER', 'ACCOUNTANT']} />}>
             <Route path="/audit-logs" element={<AuditLogsPage />} />
+            <Route path="/reconciliation" element={<ReconciliationPage />} />
+            <Route path="/month-end" element={<MonthEndPage />} />
+            <Route path="/payments" element={<PaymentList />} />
+            <Route path="/payments/:id" element={<PaymentDetail />} />
+            <Route path="/receivables" element={<ReceivablesPage />} />
+            <Route path="/receivables/statement" element={<CustomerStatementPage />} />
+          </Route>
+          <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
+            <Route path="/payments/new" element={<PaymentForm />} />
           </Route>
 
           <Route path="/unauthorized" element={<Unauthorized />} />

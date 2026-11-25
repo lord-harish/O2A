@@ -2,10 +2,14 @@ import { NavLink } from 'react-router-dom';
 import {
   BarChart3,
   Box,
+  CalendarCheck,
+  CheckSquare,
   ClipboardList,
+  CreditCard,
   Factory,
   FileSearch,
   FileText,
+  IndianRupee,
   LayoutDashboard,
   Package,
   Send,
@@ -31,27 +35,37 @@ interface NavItem {
   to?: string;
   icon: typeof LayoutDashboard;
   roles?: string[];
-  comingSoon?: boolean;
+  section?: string;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
-  { label: 'Orders', to: '/orders', icon: ShoppingCart, roles: ['ADMIN', 'SALESMAN', 'OWNER', 'ACCOUNTANT', 'AUDITOR'] },
-  { label: 'Invoices', to: '/invoices', icon: FileText, roles: ['ADMIN', 'SALESMAN', 'OWNER', 'ACCOUNTANT', 'AUDITOR'] },
-  { label: 'Dispatches', to: '/dispatches', icon: Send, roles: ['ADMIN', 'SALESMAN', 'OWNER', 'ACCOUNTANT', 'AUDITOR'] },
-  { label: 'Purchases', to: '/purchases', icon: ShoppingBag, roles: ['ADMIN', 'PRODUCTION', 'ACCOUNTANT', 'OWNER', 'AUDITOR'] },
-  { label: 'Production', to: '/production', icon: Factory, roles: ['ADMIN', 'PRODUCTION', 'OWNER', 'ACCOUNTANT', 'AUDITOR'] },
-  { label: 'Inventory Ledger', to: '/inventory', icon: Warehouse, roles: ['ADMIN', 'PRODUCTION', 'OWNER', 'ACCOUNTANT', 'AUDITOR'] },
-  { label: 'Reports', to: '/reports', icon: BarChart3, roles: ['ADMIN', 'PRODUCTION', 'ACCOUNTANT', 'OWNER', 'AUDITOR'] },
-  { label: 'Customers', to: '/customers', icon: Users, roles: ['ADMIN', 'SALESMAN', 'ACCOUNTANT', 'OWNER', 'AUDITOR'] },
-  { label: 'Products', to: '/products', icon: Package, roles: ['ADMIN', 'PRODUCTION', 'SALESMAN', 'ACCOUNTANT', 'OWNER', 'AUDITOR'] },
-  { label: 'Raw Materials', to: '/raw-materials', icon: Wheat, roles: ['ADMIN', 'PRODUCTION'] },
-  { label: 'Packaging', to: '/packaging-materials', icon: Box, roles: ['ADMIN', 'PRODUCTION'] },
-  { label: 'BOM', to: '/bom', icon: ClipboardList, roles: ['ADMIN', 'PRODUCTION'] },
-  { label: 'Suppliers', to: '/suppliers', icon: Truck, roles: ['ADMIN'] },
-  { label: 'Users', to: '/users', icon: ShieldCheck, roles: ['ADMIN'] },
-  { label: 'Audit Logs', to: '/audit-logs', icon: FileSearch, roles: ['ADMIN', 'AUDITOR', 'OWNER', 'ACCOUNTANT'] },
-  { label: 'Settings', to: '/settings', icon: Settings, roles: ['ADMIN'] },
+  { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard, section: 'Overview' },
+
+  { label: 'Orders', to: '/orders', icon: ShoppingCart, roles: ['ADMIN', 'SALESMAN', 'OWNER', 'ACCOUNTANT', 'AUDITOR'], section: 'Sales' },
+  { label: 'Invoices', to: '/invoices', icon: FileText, roles: ['ADMIN', 'SALESMAN', 'OWNER', 'ACCOUNTANT', 'AUDITOR'], section: 'Sales' },
+  { label: 'Dispatches', to: '/dispatches', icon: Send, roles: ['ADMIN', 'SALESMAN', 'OWNER', 'ACCOUNTANT', 'AUDITOR'], section: 'Sales' },
+  { label: 'Customers', to: '/customers', icon: Users, roles: ['ADMIN', 'SALESMAN', 'ACCOUNTANT', 'OWNER', 'AUDITOR'], section: 'Sales' },
+
+  { label: 'Payments', to: '/payments', icon: CreditCard, roles: ['ADMIN', 'OWNER', 'ACCOUNTANT', 'AUDITOR'], section: 'Finance & AR' },
+  { label: 'Receivables & Ageing', to: '/receivables', icon: IndianRupee, roles: ['ADMIN', 'OWNER', 'ACCOUNTANT', 'AUDITOR'], section: 'Finance & AR' },
+
+  { label: 'Production Runs', to: '/production', icon: Factory, roles: ['ADMIN', 'PRODUCTION', 'OWNER', 'ACCOUNTANT', 'AUDITOR'], section: 'Production' },
+  { label: 'BOMs', to: '/bom', icon: ClipboardList, roles: ['ADMIN', 'PRODUCTION'], section: 'Production' },
+
+  { label: 'Purchases', to: '/purchases', icon: ShoppingBag, roles: ['ADMIN', 'PRODUCTION', 'ACCOUNTANT', 'OWNER', 'AUDITOR'], section: 'Supply & Stock' },
+  { label: 'Suppliers', to: '/suppliers', icon: Truck, roles: ['ADMIN'], section: 'Supply & Stock' },
+  { label: 'Inventory Ledger', to: '/inventory', icon: Warehouse, roles: ['ADMIN', 'PRODUCTION', 'OWNER', 'ACCOUNTANT', 'AUDITOR'], section: 'Supply & Stock' },
+  { label: 'Products', to: '/products', icon: Package, roles: ['ADMIN', 'PRODUCTION', 'SALESMAN', 'ACCOUNTANT', 'OWNER', 'AUDITOR'], section: 'Supply & Stock' },
+  { label: 'Raw Materials', to: '/raw-materials', icon: Wheat, roles: ['ADMIN', 'PRODUCTION'], section: 'Supply & Stock' },
+  { label: 'Packaging', to: '/packaging-materials', icon: Box, roles: ['ADMIN', 'PRODUCTION'], section: 'Supply & Stock' },
+
+  { label: 'Reports & Exports', to: '/reports', icon: BarChart3, roles: ['ADMIN', 'PRODUCTION', 'ACCOUNTANT', 'OWNER', 'AUDITOR'], section: 'Reports & Audit' },
+  { label: 'Reconciliation', to: '/reconciliation', icon: CheckSquare, roles: ['ADMIN', 'AUDITOR', 'OWNER', 'ACCOUNTANT'], section: 'Reports & Audit' },
+  { label: 'Month-End & Package', to: '/month-end', icon: CalendarCheck, roles: ['ADMIN', 'AUDITOR', 'OWNER', 'ACCOUNTANT'], section: 'Reports & Audit' },
+  { label: 'Audit Trail', to: '/audit-logs', icon: FileSearch, roles: ['ADMIN', 'AUDITOR', 'OWNER', 'ACCOUNTANT'], section: 'Reports & Audit' },
+
+  { label: 'Users', to: '/users', icon: ShieldCheck, roles: ['ADMIN'], section: 'Admin' },
+  { label: 'Settings', to: '/settings', icon: Settings, roles: ['ADMIN'], section: 'Admin' },
 ];
 
 export function Sidebar({ isOpen, onClose }: SidebarProps) {
@@ -107,7 +121,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       </nav>
 
       <div className="p-4 border-t border-slate-200 text-xs text-slate-400">
-        Phase 3 · Production, Costing & Stock Ledger
+        Phase 4 · Complete Order-to-Audit Suite
       </div>
     </div>
   );

@@ -255,16 +255,47 @@ For every positive inflow (`OPENING_STOCK`, `PURCHASE_RECEIPT`, `ADJUSTMENT_IN`)
 ### Assumptions & Scope Boundaries
 - Inventory valuation uses **Weighted Average Cost (WAC)** in base units (`g`, `ml`, `piece`, `packet`).
 - Master packing ratio between packets and cartons is modelled via BOM planned carton quantity (`10 cartons / 200 packets`), while actual carton usage (`9`) captures real floor variance independently.
-- Database migrations (`0001` through `0004`) can be applied cleanly on a fresh database via:
+- Database migrations (`0001` through `0005`) can be applied cleanly on a fresh database via:
   ```bash
   cd backend
   alembic upgrade head
+  cd ..
   python -m seed.seed_data
   ```
 
 ---
 
-## 17. Planned Phase 4 Features
+## 17. Phase 4 (Payments, Receivables, GST Reporting, Reconciliation & Audit)
 
-The following modules remain scoped for **Phase 4**:
-- Receivables/payments/ageing, monthly audit reports, owner analytics, Tally export, e-Invoice, e-Way Bill, offline salesman order synchronization
+### End-to-End Architecture
+O2A links two transactional loops into a single unified inventory, financial, and audit truth layer:
+- **Order-to-Collection Loop**: `Sales Order` → `Approval` → `GST Invoice (with due_date)` → `Dispatch (-FG Stock)` → `Payment` & `Multi-Invoice Allocation` → `Receivables` & `5-Bucket Ageing` → `Month-End Audit`
+- **Procure-to-Costing Loop**: `Purchase (+RM/Pkg Stock & WAC)` → `BOM vN` → `Production Run (-RM/Pkg Issues & Wastage, +FG Output)` → `Variance & Batch Costing` → `Finished Goods Valuation & Margin`
+
+### Key Phase 4 Financial & Audit Rules
+- **Payments & Multi-Invoice Allocations (`/api/payments`)**: `DRAFT` / `POSTED` / `CANCELLED` lifecycle across `CASH`, `BANK_TRANSFER`, `UPI`, `CHEQUE`, `CARD`, `OTHER`. Only `POSTED` payments reduce receivables; server-side validation blocks negative/zero payments, cross-customer allocations, cancelled invoices, and over-allocation. Reversals preserve immutable payment records (`status = "CANCELLED"` with reason & audit trail).
+- **Receivables, Customer Statements & Ageing (`/api/receivables/*`)**: Transaction-derived `Outstanding = Grand Total - Allocated Posted Payments - Posted Credit Notes`, with invoice statuses (`UNPAID`, `PARTIALLY_PAID`, `PAID`, `OVERDUE`, `CREDITED`, `CANCELLED`), Debit/Credit customer statements, and 5 ageing buckets (`Current`, `1–30`, `31–60`, `61–90`, `90+` days past `due_date`, default 30-day payment terms configurable in Settings).
+- **Credit Notes (`/api/credit-notes`)**: Preserves original posted invoices (`CREDITED` when settled). Distinguishes **Financial Credit Notes** (adjusts AR only, zero stock movement) from **Sales Returns** (`credit_type="SALES_RETURN"`, optional `restock_items=True` writing `SALES_RETURN` `+FG` stock movements).
+- **Unified Reports & 12-File Monthly Audit Package (`/api/reports/*`)**: Sales Register, Customer/Product Sales, GST Outward Supplies (GSTR-1/GSTR-3B structured internal export with B2B/B2C & rate/place-of-supply breakdowns), Purchase Register, Stock Summary, Stock Ledger, Production, Variance, Costing & Margin, Payments, Receivables, Ageing, and 1-click **ZIP Archive (`24` formatted `.xlsx` + `.pdf` files)**.
+- **Owner Dashboard & Cross-Module Reconciliation (`/api/dashboard/owner`, `/api/reconciliation`)**: Live SQL-aggregated KPIs and automated invariant checks (`Sales ↔ Dispatch`, `Dispatch ↔ Stock`, `Purchase ↔ Stock`, `Production ↔ Stock`, `Production ↔ Costing`, `Invoice ↔ Payments`, `StockBalance ↔ StockLedger`, duplicate/orphan/GST checks).
+
+### Benchmark Verification Table (Phases 1–4)
+| Check | Expected | Actual (Verified) | Status |
+|---|---|---|---|
+| Flour Closing Stock | `120 kg` | `120.0 kg` | ✓ |
+| Cooking Oil Closing Stock | `19.5 L` | `19.5 L` | ✓ |
+| Pouches Closing Stock | `306 pcs` | `306.0 pcs` | ✓ |
+| Cartons Closing Stock | `21 pcs` | `21.0 pcs` | ✓ |
+| Finished Goods Post-Production | `238 pkts` | `238.0 pkts` | ✓ |
+| Finished Goods Post-Dispatch | `88 pkts` | `88.0 pkts` | ✓ |
+| Yield Variance (`188 / 200`) | `-6.0% (FLAGGED)` | `-6.0% (yield_flagged=True)` | ✓ |
+| Oil Variance (`10.5 L / 10 L`) | `+5.0% (FLAGGED)` | `+5.0% (is_flagged=True)` | ✓ |
+| Cost Per Packet | `₹31.54` (`₹5,930 / 188`) | `₹31.54` | ✓ |
+| Retailer A Invoice Total | `₹7,875.00` (CGST+SGST) | `₹7,875.00` (`187.50 + 187.50`) | ✓ |
+| Retailer A Payment & Balance | Paid `₹4,000` / AR `₹3,875` | `PARTIALLY_PAID`, `₹3,875.00` | ✓ |
+| Distributor B Stock Check | Shortage `32 pkts` | `requested=120, avail=88, shortage=32` | ✓ |
+
+---
+
+## 18. Optional Stretch Goals (Future Roadmap)
+- Offline salesman mobile sync, FEFO batch/expiry picking, Tally XML accounting export, live GSTN e-Invoice / e-Way Bill API integration, and regional Tamil UI localization.

@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, field_validator
 class InvoiceCreate(BaseModel):
     sales_order_id: str
     invoice_date: date | None = None
+    due_date: date | None = None
 
 
 class InvoiceCancelRequest(BaseModel):
@@ -53,6 +54,7 @@ class InvoiceResponse(BaseModel):
     customer_gstin: str | None = None
     customer_state: str | None = None
     invoice_date: date
+    due_date: date | None = None
     financial_year: str
     place_of_supply: str
     taxable_value: float
@@ -61,6 +63,10 @@ class InvoiceResponse(BaseModel):
     igst_amount: float
     total_tax: float
     grand_total: float
+    paid_amount: float = 0.0
+    credited_amount: float = 0.0
+    outstanding_amount: float = 0.0
+    payment_status: str = "UNPAID"
     status: str
     share_token: str
     cancellation_reason: str | None = None

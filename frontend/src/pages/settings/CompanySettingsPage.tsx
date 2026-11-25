@@ -26,6 +26,7 @@ export default function CompanySettingsPage() {
   const [invoicePrefix, setInvoicePrefix] = useState('INV');
   const [financialYear, setFinancialYear] = useState('2026-27');
   const [varianceTolerance, setVarianceTolerance] = useState('3');
+  const [paymentTermsDays, setPaymentTermsDays] = useState('30');
 
   useEffect(() => {
     if (data) {
@@ -37,6 +38,7 @@ export default function CompanySettingsPage() {
       setInvoicePrefix(data.invoice_prefix);
       setFinancialYear(data.financial_year);
       setVarianceTolerance(String(data.production_variance_tolerance ?? 3));
+      setPaymentTermsDays(String(data.default_payment_terms_days ?? 30));
     }
   }, [data]);
 
@@ -51,6 +53,7 @@ export default function CompanySettingsPage() {
         invoice_prefix: invoicePrefix,
         financial_year: financialYear,
         production_variance_tolerance: Number(varianceTolerance) || 3,
+        default_payment_terms_days: Number(paymentTermsDays) || 30,
       }),
     onSuccess: () => {
       toast.success('Company GST settings updated');
@@ -138,6 +141,16 @@ export default function CompanySettingsPage() {
               required
               value={varianceTolerance}
               onChange={(e) => setVarianceTolerance(e.target.value)}
+            />
+            <Input
+              label="Default Invoice Payment Terms (Days) *"
+              type="number"
+              step="1"
+              min="0"
+              max="365"
+              required
+              value={paymentTermsDays}
+              onChange={(e) => setPaymentTermsDays(e.target.value)}
             />
           </div>
           <div className="pt-4 border-t border-slate-200 flex justify-end">

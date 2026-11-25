@@ -3,7 +3,7 @@ from __future__ import annotations
 from decimal import Decimal
 from uuid import uuid4
 
-from sqlalchemy import Numeric, String, Text
+from sqlalchemy import Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -23,4 +23,7 @@ class CompanySettings(Base, TimestampMixin):
     financial_year: Mapped[str] = mapped_column(String(20), nullable=False, default="2026-27")
     production_variance_tolerance: Mapped[Decimal] = mapped_column(
         Numeric(5, 2), nullable=False, default=Decimal("3.00")
+    )
+    default_payment_terms_days: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=30
     )

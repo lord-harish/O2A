@@ -22,6 +22,7 @@ def get_or_create_company_settings(db: Session) -> CompanySettings:
             invoice_prefix="INV",
             financial_year="2026-27",
             production_variance_tolerance=Decimal("3.00"),
+            default_payment_terms_days=30,
         )
         db.add(settings_row)
         db.commit()
@@ -41,6 +42,7 @@ def update_company_settings(db: Session, payload: CompanySettingsUpdate) -> Comp
     settings_row.production_variance_tolerance = Decimal(
         str(payload.production_variance_tolerance)
     ).quantize(Decimal("0.01"))
+    settings_row.default_payment_terms_days = int(payload.default_payment_terms_days)
     db.commit()
     db.refresh(settings_row)
     return settings_row

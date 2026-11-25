@@ -1,18 +1,22 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   Copy,
   Download,
+  FileMinus2,
   Send,
   Share2,
   XCircle,
 } from 'lucide-react';
 import { dispatchService, invoiceService } from '@/services/sales.service';
+import { creditNoteService } from '@/services/finance.service';
+import { auditLogService } from '@/services/dashboard.service';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { formatCurrency, formatDate, getApiErrorMessage } from '@/utils/format';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -33,11 +37,52 @@ export default function InvoiceDetail() {
   const [cancelReason, setCancelReason] = useState('');
   const [dispatchModalOpen, setDispatchModalOpen] = useState(false);
   const [dispatchNotes, setDispatchNotes] = useState('');
+  const [cnModalOpen, setCnModalOpen] = useState(false);
+  const [cnType, setCnType] = useState<'FINANCIAL' | 'SALES_RETURN'>('FINANCIAL');
+  const [cnReason, setCnReason] = useState('');
+  const [cnTaxable, setCnTaxable] = useState('');
+  const [cnRestock, setCnRestock] = useState(false);
 
   const { data: invoice, isLoading, error } = useQuery({
     queryKey: ['invoice', id],
     queryFn: () => invoiceService.getById(id!),
     enabled: Boolean(id),
+  });
+
+  const { data: creditNotes } = useQuery({
+    queryKey: ['invoice-credit-notes', id],
+    queryFn: () => creditNoteService.getAll({ invoice_id: id! }),
+    enabled: Boolean(id),
+  });
+
+  const { data: trace } = useQuery({
+    queryKey: ['trace', 'INVOICE', id],
+    queryFn: () => auditLogService.getTrace('INVOICE', id!),
+    enabled: Boolean(id),
+  });
+
+  const cnMutation = useMutation({
+    mutationFn: () =>
+      creditNoteService.create({
+        invoice_id: id!,
+        credit_type: cnType,
+        reason: cnReason,
+        taxable_amount: cnTaxable ? Number(cnTaxable) : undefined,
+        restock_items: cnType === 'SALES_RETURN' && cnRestock,
+        post_immediately: true,
+      }),
+    onSuccess: (cn) => {
+      toast.success(`Credit Note ${cn.credit_note_number} posted`);
+      setCnModalOpen(false);
+      setCnReason('');
+      setCnTaxable('');
+      queryClient.invalidateQueries({ queryKey: ['invoice', id] });
+      queryClient.invalidateQueries({ queryKey: ['invoice-credit-notes', id] });
+      queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      queryClient.invalidateQueries({ queryKey: ['receivables'] });
+      queryClient.invalidateQueries({ queryKey: ['finished-stock'] });
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to issue credit note')),
   });
 
   const cancelMutation = useMutation({
@@ -143,10 +188,16 @@ export default function InvoiceDetail() {
             </Button>
           )}
           {isAdmin && invoice.status === 'POSTED' && (
-            <Button variant="danger" onClick={() => setCancelModalOpen(true)}>
-              <XCircle className="w-4 h-4" />
-              Cancel Invoice
-            </Button>
+            <>
+              <Button variant="secondary" onClick={() => setCnModalOpen(true)}>
+                <FileMinus2 className="w-4 h-4" />
+                Issue Credit Note
+              </Button>
+              <Button variant="danger" onClick={() => setCancelModalOpen(true)}>
+                <XCircle className="w-4 h-4" />
+                Cancel Invoice
+              </Button>
+            </>
           )}
         </div>
       </div>
@@ -207,6 +258,20 @@ export default function InvoiceDetail() {
             <div className="flex justify-between pt-2 border-t border-slate-200 font-bold text-base">
               <dt>Grand Total</dt>
               <dd className="text-indigo-600">{formatCurrency(invoice.grand_total)}</dd>
+            </div>
+            <div className="flex justify-between text-xs pt-1">
+              <dt className="text-slate-500">Due Date</dt>
+              <dd>{invoice.due_date ? formatDate(invoice.due_date) : '—'}</dd>
+            </div>
+            <div className="flex justify-between text-xs">
+              <dt className="text-slate-500">Paid / Credited</dt>
+              <dd className="text-emerald-700 font-medium">
+                {formatCurrency((invoice.paid_amount ?? 0) + (invoice.credited_amount ?? 0))}
+              </dd>
+            </div>
+            <div className="flex justify-between text-xs font-semibold">
+              <dt className="text-slate-500">Outstanding ({invoice.payment_status})</dt>
+              <dd className="text-rose-600">{formatCurrency(invoice.outstanding_amount ?? 0)}</dd>
             </div>
           </dl>
         </Card>
@@ -361,6 +426,108 @@ export default function InvoiceDetail() {
             <Button type="submit" variant="danger" loading={cancelMutation.isPending}>
               Cancel Invoice
             </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Credit Notes Section */}
+      {creditNotes && creditNotes.items.length > 0 && (
+        <Card title="Credit Notes Against This Invoice">
+          <div className="space-y-2 text-sm">
+            {creditNotes.items.map((cn) => (
+              <div key={cn.id} className="flex flex-wrap items-center justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <div>
+                  <span className="font-mono font-semibold text-indigo-700">{cn.credit_note_number}</span>{' '}
+                  <Badge variant="info">{cn.credit_type}</Badge>{' '}
+                  <span className="text-xs text-slate-500">· {cn.reason}</span>
+                </div>
+                <div className="font-semibold text-slate-900">
+                  {formatCurrency(cn.total_amount)} ({cn.restock_items ? 'Stock Returned' : 'Financial Only'})
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {/* Traceability Chain */}
+      {trace && trace.chain.length > 0 && (
+        <Card title="Audit Traceability Chain">
+          <div className="flex flex-wrap gap-2">
+            {trace.chain.map((step, i) => (
+              <div key={i} className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs">
+                <div className="text-slate-500">{step.step}</div>
+                <div className="font-semibold text-slate-900">{step.reference}</div>
+              </div>
+            ))}
+          </div>
+          {isAdmin && invoice.outstanding_amount > 0 && (
+            <div className="mt-3">
+              <Link to="/payments/new" className="text-xs font-medium text-indigo-600 hover:underline">
+                Record Payment against this invoice →
+              </Link>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* Issue Credit Note Modal */}
+      <Modal
+        isOpen={cnModalOpen}
+        onClose={() => setCnModalOpen(false)}
+        title={`Issue Credit Note — ${invoice.invoice_number}`}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            cnMutation.mutate();
+          }}
+          className="space-y-4 text-sm"
+        >
+          <p className="text-slate-600">
+            Posted invoices remain preserved. Financial Credit Notes adjust receivables without altering stock; Sales Returns optionally restore finished goods.
+          </p>
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">Credit Note Type</label>
+            <select
+              value={cnType}
+              onChange={(e) => setCnType(e.target.value as 'FINANCIAL' | 'SALES_RETURN')}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            >
+              <option value="FINANCIAL">FINANCIAL (Billing / Rate / Rebate adjustment — No stock move)</option>
+              <option value="SALES_RETURN">SALES_RETURN (Physical return — Finished Goods Restock)</option>
+            </select>
+          </div>
+          {cnType === 'SALES_RETURN' && (
+            <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={cnRestock}
+                onChange={(e) => setCnRestock(e.target.checked)}
+                className="rounded border-slate-300 text-indigo-600"
+              />
+              Restock Finished Goods into Inventory Ledger (`SALES_RETURN`)
+            </label>
+          )}
+          <Input
+            label="Taxable Credit Amount (leave blank for full remaining)"
+            type="number"
+            step="0.01"
+            min="0.01"
+            placeholder={`Max taxable: ${invoice.taxable_value}`}
+            value={cnTaxable}
+            onChange={(e) => setCnTaxable(e.target.value)}
+          />
+          <Input
+            label="Reason *"
+            required
+            placeholder="e.g., Damaged transit cartons / Billing correction"
+            value={cnReason}
+            onChange={(e) => setCnReason(e.target.value)}
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setCnModalOpen(false)}>Cancel</Button>
+            <Button type="submit" loading={cnMutation.isPending}>Post Credit Note</Button>
           </div>
         </form>
       </Modal>

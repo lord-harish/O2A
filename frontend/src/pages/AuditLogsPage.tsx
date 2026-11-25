@@ -5,19 +5,26 @@ import { auditLogService } from '@/services/dashboard.service';
 import type { AuditLog } from '@/types';
 import { formatDateTime, getApiErrorMessage } from '@/utils/format';
 import { Badge } from '@/components/ui/Badge';
+import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Table, type TableColumn } from '@/components/ui/Table';
 
 export default function AuditLogsPage() {
   const [actionFilter, setActionFilter] = useState('');
   const [entityFilter, setEntityFilter] = useState('');
+  const [entityIdFilter, setEntityIdFilter] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ['audit-logs', actionFilter, entityFilter],
+    queryKey: ['audit-logs', actionFilter, entityFilter, entityIdFilter, dateFrom, dateTo],
     queryFn: () =>
       auditLogService.getAll({
         action: actionFilter || undefined,
         entity_type: entityFilter || undefined,
+        entity_id: entityIdFilter.trim() || undefined,
+        date_from: dateFrom || undefined,
+        date_to: dateTo || undefined,
         page: 1,
         page_size: 50,
       }),
@@ -40,9 +47,9 @@ export default function AuditLogsPage() {
       render: (log) => (
         <Badge
           variant={
-            log.action === 'DEACTIVATE'
+            log.action.includes('CANCEL') || log.action.includes('REJECT') || log.action.includes('FAILED') || log.action === 'DEACTIVATE'
               ? 'danger'
-              : log.action === 'CREATE' || log.action === 'ACTIVATE'
+              : log.action.includes('POST') || log.action.includes('APPROVE') || log.action === 'CREATE' || log.action === 'ACTIVATE'
               ? 'success'
               : 'info'
           }
@@ -53,14 +60,30 @@ export default function AuditLogsPage() {
     },
     {
       key: 'entity_type',
-      header: 'Entity',
-      render: (log) => log.entity_type || '—',
+      header: 'Entity / Reference',
+      render: (log) => (
+        <div>
+          <div className="font-medium text-slate-800">{log.entity_type || '—'}</div>
+          {log.entity_id && (
+            <div className="text-[11px] font-mono text-slate-400">{log.entity_id.slice(0, 12)}…</div>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'old_values',
+      header: 'Before',
+      render: (log) => (
+        <span className="text-xs text-slate-500 font-mono">
+          {log.old_values ? JSON.stringify(log.old_values) : '—'}
+        </span>
+      ),
     },
     {
       key: 'new_values',
-      header: 'Details',
+      header: 'After',
       render: (log) => (
-        <span className="text-xs text-slate-500 font-mono">
+        <span className="text-xs text-slate-600 font-mono">
           {log.new_values ? JSON.stringify(log.new_values) : '—'}
         </span>
       ),
@@ -72,45 +95,61 @@ export default function AuditLogsPage() {
       <div className="flex items-center gap-2.5">
         <FileSearch className="w-6 h-6 text-indigo-600" />
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Audit Logs</h1>
+          <h1 className="text-2xl font-bold text-slate-900">Audit Trail Viewer</h1>
           <p className="text-xs text-slate-500">
-            Immutable read-only security and master-data trail
+            Immutable read-only operational, financial, and security trail
           </p>
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-3">
-        <div className="w-44">
-          <Select
-            value={actionFilter}
-            onChange={(e) => setActionFilter(e.target.value)}
-            placeholder="All Actions"
-            options={[
-              { value: 'LOGIN', label: 'LOGIN' },
-              { value: 'LOGOUT', label: 'LOGOUT' },
-              { value: 'CREATE', label: 'CREATE' },
-              { value: 'UPDATE', label: 'UPDATE' },
-              { value: 'ACTIVATE', label: 'ACTIVATE' },
-              { value: 'DEACTIVATE', label: 'DEACTIVATE' },
-            ]}
-          />
-        </div>
-        <div className="w-52">
-          <Select
-            value={entityFilter}
-            onChange={(e) => setEntityFilter(e.target.value)}
-            placeholder="All Entities"
-            options={[
-              { value: 'USER', label: 'USER' },
-              { value: 'CUSTOMER', label: 'CUSTOMER' },
-              { value: 'PRODUCT', label: 'PRODUCT' },
-              { value: 'RAW_MATERIAL', label: 'RAW_MATERIAL' },
-              { value: 'PACKAGING_MATERIAL', label: 'PACKAGING_MATERIAL' },
-              { value: 'SUPPLIER', label: 'SUPPLIER' },
-              { value: 'BOM', label: 'BOM' },
-            ]}
-          />
-        </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <Select
+          value={actionFilter}
+          onChange={(e) => setActionFilter(e.target.value)}
+          placeholder="All Actions"
+          options={[
+            { value: 'LOGIN', label: 'LOGIN' },
+            { value: 'LOGOUT', label: 'LOGOUT' },
+            { value: 'CREATE', label: 'CREATE' },
+            { value: 'UPDATE', label: 'UPDATE' },
+            { value: 'INVOICE_POSTED', label: 'INVOICE_POSTED' },
+            { value: 'DISPATCH_POSTED', label: 'DISPATCH_POSTED' },
+            { value: 'PAYMENT_POSTED', label: 'PAYMENT_POSTED' },
+            { value: 'PAYMENT_ALLOCATED', label: 'PAYMENT_ALLOCATED' },
+            { value: 'PAYMENT_CANCELLED', label: 'PAYMENT_CANCELLED' },
+            { value: 'CREDIT_NOTE_POSTED', label: 'CREDIT_NOTE_POSTED' },
+            { value: 'PRODUCTION_POSTED', label: 'PRODUCTION_POSTED' },
+            { value: 'PURCHASE_POSTED', label: 'PURCHASE_POSTED' },
+            { value: 'MONTH_END_RECONCILED', label: 'MONTH_END_RECONCILED' },
+          ]}
+        />
+        <Select
+          value={entityFilter}
+          onChange={(e) => setEntityFilter(e.target.value)}
+          placeholder="All Entities"
+          options={[
+            { value: 'USER', label: 'USER' },
+            { value: 'CUSTOMER', label: 'CUSTOMER' },
+            { value: 'PRODUCT', label: 'PRODUCT' },
+            { value: 'SALES_ORDER', label: 'SALES_ORDER' },
+            { value: 'INVOICE', label: 'INVOICE' },
+            { value: 'DISPATCH', label: 'DISPATCH' },
+            { value: 'PAYMENT', label: 'PAYMENT' },
+            { value: 'CREDIT_NOTE', label: 'CREDIT_NOTE' },
+            { value: 'PURCHASE', label: 'PURCHASE' },
+            { value: 'PRODUCTION_RUN', label: 'PRODUCTION_RUN' },
+            { value: 'BOM', label: 'BOM' },
+            { value: 'MONTH_END', label: 'MONTH_END' },
+            { value: 'REPORT', label: 'REPORT' },
+          ]}
+        />
+        <Input
+          placeholder="Entity ID (exact)"
+          value={entityIdFilter}
+          onChange={(e) => setEntityIdFilter(e.target.value)}
+        />
+        <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+        <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
       </div>
 
       {error && (
@@ -123,7 +162,7 @@ export default function AuditLogsPage() {
         columns={columns}
         data={data?.items ?? []}
         loading={isLoading}
-        emptyMessage="No audit log entries recorded yet."
+        emptyMessage="No audit log entries match your filters."
       />
     </div>
   );

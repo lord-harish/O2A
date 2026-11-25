@@ -6,7 +6,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.dependencies import get_current_active_user
+from app.core.dependencies import RoleChecker, get_current_active_user
 from app.models.bom import BOM
 from app.models.customer import Customer
 from app.models.dispatch import Dispatch
@@ -19,8 +19,15 @@ from app.models.raw_material import RawMaterial
 from app.models.sales_order import SalesOrder
 from app.models.supplier import Supplier
 from app.models.user import User
+from app.services import dashboard_service
 
 router = APIRouter()
+
+owner_readers = RoleChecker(["ADMIN", "OWNER", "ACCOUNTANT", "AUDITOR"])
+sales_dash_readers = RoleChecker(["ADMIN", "OWNER", "ACCOUNTANT", "AUDITOR", "SALESMAN"])
+inv_dash_readers = RoleChecker(["ADMIN", "OWNER", "ACCOUNTANT", "AUDITOR", "PRODUCTION"])
+prod_dash_readers = RoleChecker(["ADMIN", "OWNER", "ACCOUNTANT", "AUDITOR", "PRODUCTION"])
+audit_dash_readers = RoleChecker(["ADMIN", "OWNER", "ACCOUNTANT", "AUDITOR"])
 
 
 @router.get("/stats")
@@ -76,3 +83,51 @@ async def get_dashboard_stats(
         "variance_alerts": yield_alerts + material_alerts,
         "avg_cost_per_packet": float(round(avg_cost, 2)),
     }
+
+
+@router.get("/owner")
+async def get_owner_dashboard(
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(owner_readers),
+):
+    return dashboard_service.get_owner_dashboard(db)
+
+
+@router.get("/sales")
+async def get_sales_dashboard(
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(sales_dash_readers),
+):
+    return dashboard_service.get_sales_dashboard(db)
+
+
+@router.get("/inventory")
+async def get_inventory_dashboard(
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(inv_dash_readers),
+):
+    return dashboard_service.get_inventory_dashboard(db)
+
+
+@router.get("/production")
+async def get_production_dashboard(
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(prod_dash_readers),
+):
+    return dashboard_service.get_production_dashboard(db)
+
+
+@router.get("/receivables")
+async def get_receivables_dashboard(
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(owner_readers),
+):
+    return dashboard_service.get_receivables_dashboard(db)
+
+
+@router.get("/audit")
+async def get_audit_dashboard(
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(audit_dash_readers),
+):
+    return dashboard_service.get_audit_dashboard(db)

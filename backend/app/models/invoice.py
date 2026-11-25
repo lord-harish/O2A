@@ -18,6 +18,7 @@ class Invoice(Base):
     sales_order_id: Mapped[str] = mapped_column(String(36), ForeignKey("sales_orders.id", ondelete="RESTRICT"), nullable=False, index=True)
     customer_id: Mapped[str] = mapped_column(String(36), ForeignKey("customers.id", ondelete="RESTRICT"), nullable=False, index=True)
     invoice_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
     financial_year: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     place_of_supply: Mapped[str] = mapped_column(String(100), nullable=False)
     taxable_value: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)

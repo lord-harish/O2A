@@ -14,6 +14,14 @@ class CompanySettingsUpdate(BaseModel):
     invoice_prefix: str = "INV"
     financial_year: str = "2026-27"
     production_variance_tolerance: float = 3.0
+    default_payment_terms_days: int = 30
+
+    @field_validator("default_payment_terms_days")
+    @classmethod
+    def terms_non_negative(cls, v: int) -> int:
+        if v < 0 or v > 365:
+            raise ValueError("Payment terms days must be between 0 and 365")
+        return v
 
     @field_validator("production_variance_tolerance")
     @classmethod
@@ -51,6 +59,7 @@ class CompanySettingsResponse(BaseModel):
     invoice_prefix: str
     financial_year: str
     production_variance_tolerance: float = 3.0
+    default_payment_terms_days: int = 30
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

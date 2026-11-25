@@ -135,5 +135,21 @@ def salesman_headers(salesman_token):
 
 
 @pytest.fixture
+def accountant_user(db_session):
+    return _create_user_with_role(db_session, "Test Accountant", "testacc@o2a.com", "ACCOUNTANT", True)
+
+
+@pytest.fixture
+def accountant_token(client, accountant_user):
+    res = client.post("/api/auth/login", json={"email": accountant_user.email, "password": "password123"})
+    return res.json()["access_token"]
+
+
+@pytest.fixture
+def accountant_headers(accountant_token):
+    return {"Authorization": f"Bearer {accountant_token}"}
+
+
+@pytest.fixture
 def production_headers(production_token):
     return {"Authorization": f"Bearer {production_token}"}

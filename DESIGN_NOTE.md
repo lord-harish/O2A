@@ -1,60 +1,35 @@
 # O2A (Order to Audit) — Architecture & Design Note
 
-**System Scope:** Phase 1 (Foundation & Master Data) · Phase 2 (Sales → GST Invoice → Dispatch) · Phase 3 (Purchases → Production → Costing & Variance)  
+**System Scope:** Complete 4-Phase Integrated System (Master Data → Sales & GST → Production & Costing → Payments, Receivables & Audit)  
 **Target Enterprise:** Small-to-Medium Indian Food & Snack Manufacturer  
 
 ---
 
-## 1. End-to-End Architecture Overview
-
-O2A connects raw material procurement and factory floor manufacturing directly to finished goods inventory, customer order fulfillment, GST billing, and financial-grade auditability in one unified PostgreSQL/SQLite transactional core:
-
-```
-[Supplier Purchase] ─(POST)─▶ stock_movements (+PURCHASE_RECEIPT) ─▶ stock_balances (WAC updated)
-                                        │
-[Active BOM vN] ────▶ [Production Run] ─(POST)─▶ stock_movements (-PRODUCTION_ISSUE, -WASTAGE)
-                                              └─▶ stock_movements (+PRODUCTION_OUTPUT FG)
-                                              └─▶ Variance & Cost/Packet calculated
-                                        │
-[Sales Order] ─▶ [Approve] ─▶ [GST Invoice] ─▶ [Dispatch] ─▶ stock_movements (-DISPATCH FG)
-```
-
-Every state transition (`PURCHASE_POSTED`, `PRODUCTION_POSTED`, `PRODUCTION_CANCELLED`, `ORDER_APPROVED`, `INVOICE_CREATED`, `DISPATCH_POSTED`) emits immutable `audit_logs` records capturing actor, timestamp, entity ID, and before/after payloads.
+## 1. Unified Architecture & Data Model
+O2A operates on one normalized SQLite/PostgreSQL transactional schema linking procurement, manufacturing, distribution, accounting, and audit:
+- **Master & Control**: `users`, `roles`, `customers`, `suppliers`, `products`, `product_prices`, `raw_materials`, `packaging_materials`, `boms`, `bom_items`, `company_settings` (configurable tax state, GSTIN, `production_variance_tolerance`, `default_payment_terms_days`).
+- **Procure-to-Produce**: `purchases` + `purchase_items` → `production_runs` + `production_consumptions` + `production_wastage` + `production_costs`.
+- **Order-to-Collection**: `sales_orders` + `sales_order_items` → `invoices` (with `due_date`) + `invoice_items` → `dispatches` + `dispatch_items` → `payments` + `payment_allocations` → `credit_notes`.
+- **Ledger & Audit**: `stock_movements`, `stock_balances`, `audit_logs`, `report_snapshots`.
 
 ---
 
-## 2. Inventory & Unit Precision Design
-
-1. **Unified Stock Ledger (`stock_movements`)**: Every physical stock change across `RAW_MATERIAL`, `PACKAGING`, and `FINISHED_GOOD` is recorded as an immutable signed ledger row (`+` inflow, `-` outflow) with `unit_cost`, `total_cost`, and source reference (`PURCHASE`, `PRODUCTION`, `DISPATCH`, `OPENING`, `ADJUSTMENT`).
-2. **Cached Balance with Drift Reconciliation (`stock_balances`)**: `StockBalance` maintains O(1) read performance for `current_quantity` and `weighted_avg_cost`, synchronized inside the same DB transaction as every `stock_movements` insert. `/api/inventory/reconciliation` computes `SUM(stock_movements.quantity) - stock_balances.current_quantity` per item to detect cache drift immediately.
-3. **Decimal Unit Normalization (`unit_service.py`)**: All internal balances are normalized to base units (`g` for mass, `ml` for liquid volume, `piece` for packaging, `packet` for finished goods) using `Decimal` arithmetic (`1 kg = 1000 g`, `1 L = 1000 ml`). User-facing balances and costs convert cleanly back to display units (`kg`, `L`).
-
----
-
-## 3. Production Variance & Batch Costing Design
-
-1. **Versioned BOM & Scaling**: A `ProductionRun` references an active `BOM` (`version >= 1`). Planned material usage scales deterministically (`planned_qty = bom_item.quantity × batch_count`), supporting multi-batch runs (`1`, `2`, `5`, etc.) without mutating master recipes.
-2. **Variance Calculation & Alerting (`variance_service.py`)**:
-   - Material Variance `% = ((actual_used + damaged - planned) / planned) × 100`
-   - Yield Variance `% = ((actual_good_output - expected_output) / expected_output) × 100`
-   - Flagging rule: `|variance_pct| > company_settings.production_variance_tolerance` (default `3.00%`).
-3. **Weighted Average Costing (WAC) & Direct Overhead (`costing_service.py`)**:
-   - On purchase/opening receipt: `new_wac = (prev_qty × prev_wac + inflow_qty × inflow_cost) / (prev_qty + inflow_qty)`.
-   - On posting a production run, all raw material and packaging issues (including damaged pouches/cartons recorded as consumption/wastage) are costed at prevailing base-unit WAC.
-   - Direct overheads (`labour_cost`, `gas_cost`, `power_cost`, `other_overhead`) are summed in `production_costs`.
-   - `cost_per_packet = round((material_cost + packaging_cost + overhead_cost) / actual_good_output, 2)`.
-   - The resulting unit cost feeds the `PRODUCTION_OUTPUT` finished-goods movement, updating Finished Goods WAC automatically.
+## 2. Core Workflows: Sales, Production & Inventory Ledger
+1. **Sales Loop**: Salesman captures order → Admin approves after real-time FG availability & reservation check → Sequential FY GST Invoice (`INV/YYYY-YY/NNNNNN`) computes intra-state `CGST + SGST` vs inter-state `IGST` via `tax_service.py` → Posting Dispatch writes `-DISPATCH` FG movements atomically.
+2. **Production Loop**: Supervisor selects active `BOM vN` + `batch_count`; planned material requirements scale deterministically in `Decimal` via `unit_service.py` (`kg ↔ g`, `L ↔ ml`). Posting checks `StockBalance` sufficiency before writing `-PRODUCTION_ISSUE`, `-WASTAGE`, and `+PRODUCTION_OUTPUT` ledger entries.
+3. **Inventory Ledger**: Every inflow (`OPENING_STOCK`, `PURCHASE_RECEIPT`, `PRODUCTION_OUTPUT`, `SALES_RETURN`) and outflow (`PRODUCTION_ISSUE`, `WASTAGE`, `DISPATCH`) is immutable in `stock_movements` and atomically mirrored into `stock_balances` (`current_quantity`, `weighted_avg_cost`).
 
 ---
 
-## 4. Transactional Atomicity & Reversibility
-
-- **Insufficient Stock Guard**: Before any ledger rows are written on `POST /api/production-runs/{id}/post`, all required raw and packaging quantities are checked in base units against `StockBalance`. Any shortfall aborts the transaction cleanly (`400 Bad Request`) with zero partial movements.
-- **Controlled Reversal**: Posted runs cannot be deleted or edited; cancelling a posted run requires a mandatory `reason` and generates compensating opposite-sign ledger entries (`PRODUCTION_REVERSAL`), restoring raw materials, packaging, and finished goods balances while preserving the full audit trail.
+## 3. Costing, Variance, Payments, Receivables & GST
+- **Weighted Average Cost (WAC) & Overhead**: `new_wac = (prev_qty × prev_wac + inflow_qty × inflow_cost) / (prev_qty + inflow_qty)`. Batch costing sums RM + Packaging WAC values plus direct `production_costs` (`labour + gas + power + other_overhead`) → `cost_per_packet = total_production_cost / actual_good_output`; margin report compares selling price vs cost/packet.
+- **Variance**: Material & Yield variance % flagged automatically when `|variance| > production_variance_tolerance` (default `3%`).
+- **Payments & Receivables**: Multi-invoice and partial allocations enforced server-side (`allocated <= payment.amount` and `allocated <= invoice.outstanding`). `Outstanding = Grand Total - Allocated Posted Payments - Posted Credit Notes`. Ageing categorizes open balances into `Current`, `1–30`, `31–60`, `61–90`, and `90+` days past `due_date`. Customer statements provide chronological Debit/Credit running balances.
+- **Credit Notes**: Preserves original posted invoices (`CREDITED`). Strictly separates **Financial Credit Notes** (AR reduction only) from **Sales Returns** (restores `+SALES_RETURN` FG stock).
+- **GST Reporting**: Structured outward-supply export (`GSTIN`, place of supply, tax type, `B2B`/`B2C` split, rate summary) explicitly labelled for internal GSTR-1/3B preparation.
 
 ---
 
-## 5. Security, Auth & Reporting
-
-- **Authentication**: Firebase ID token verification (when configured) seamlessly federated with local RBAC roles (`ADMIN`, `PRODUCTION`, `SALESMAN`, `ACCOUNTANT`, `OWNER`, `AUDITOR`), plus HS256 JWT fallback and bcrypt hashing.
-- **Reporting & Exports**: JSON APIs + downloadable **CSV** and formatted **ReportLab PDF** exports across Production, Material Variance, Batch Costing, and Stock Summary reports, ready for factory supervisors, accountants, and auditors.
+## 4. Audit Trail & Cross-Module Reconciliation
+- Every creation, posting, approval, allocation, reversal, and report generation logs immutable `audit_logs` (`actor`, `timestamp`, `old_values`, `new_values`) with upstream/downstream traceability (`Order ↔ Invoice ↔ Dispatch ↔ Stock`, `Payment ↔ Invoice ↔ Customer`, `Run ↔ BOM ↔ Stock`).
+- `/api/reconciliation` continuously verifies invariants (`Sales ↔ Dispatch`, `Dispatch ↔ Stock`, `Purchase ↔ Stock`, `Production ↔ Stock`, `Production ↔ Costing`, `Invoice ↔ Payments`, `StockBalance ↔ Ledger`, uniqueness & non-negativity). Month-End Closing evaluates readiness and bundles all 12 reports (`xlsx` + `pdf`) into a 1-click ZIP package.
