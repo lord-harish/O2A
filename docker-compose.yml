@@ -1,0 +1,16 @@
+version: '3.8'
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: o2a
+      POSTGRES_PASSWORD: o2a
+      POSTGRES_DB: o2a
+    ports:
+      - "5432:5432"
+    volumes:
+      - o2a_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  o2a_data:
