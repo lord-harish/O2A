@@ -8,14 +8,16 @@ import {
 } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  createUserWithEmailAndPassword,
   onIdTokenChanged,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updateProfile,
 } from 'firebase/auth';
 import { firebaseAuth, googleProvider } from '@/config/firebase';
-import { authService } from '@/services/auth.service';
+import { authService, type RegisterRequest } from '@/services/auth.service';
 import type { User } from '@/types';
 
 interface AuthContextType {
@@ -25,7 +27,8 @@ interface AuthContextType {
   isAuthenticated: boolean;
   authProvider: 'firebase' | 'local' | null;
   login: (email: string, password: string) => Promise<void>;
-  loginWithGoogle: () => Promise<void>;
+  registerAccount: (data: RegisterRequest) => Promise<void>;
+  loginWithGoogle: (allowSignup?: boolean) => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
   logout: () => Promise<void>;
   hasRole: (role: string) => boolean;
@@ -39,6 +42,11 @@ const FIREBASE_FALLBACK_CODES = new Set([
   'auth/configuration-not-found',
   'auth/user-not-found',
   'auth/invalid-credential',
+]);
+
+const FIREBASE_PROVIDER_DISABLED_CODES = new Set([
+  'auth/operation-not-allowed',
+  'auth/configuration-not-found',
 ]);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -65,20 +73,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
           return;
         } catch {
-          // If backend rejects an unprovisioned/inactive Firebase user, sign out locally
-          await signOut(firebaseAuth).catch(() => {});
-          localStorage.removeItem('o2a_token');
-          if (active) {
+          // If backend rejects (e.g. during registration before /firebase/register completes or unprovisioned),
+          // avoid disrupting an active signup call by only clearing if not already authenticated
+          const existingLocal = localStorage.getItem('o2a_token');
+          if (active && !existingLocal) {
             setToken(null);
             setUser(null);
             setAuthProvider(null);
-            setLoading(false);
           }
+          if (active) setLoading(false);
           return;
         }
       }
 
-      // Check local JWT session if no Firebase session exists
       const storedToken = localStorage.getItem('o2a_token');
       if (!storedToken) {
         if (active) {
@@ -129,7 +136,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         typeof err === 'object' && err !== null && 'code' in err
           ? String((err as { code?: string }).code)
           : '';
-      // If Firebase user hasn't been provisioned in Console yet, allow verified local O2A DB login
       if (FIREBASE_FALLBACK_CODES.has(code)) {
         const response = await authService.login({ email, password });
         localStorage.setItem('o2a_token', response.access_token);
@@ -138,7 +144,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setAuthProvider('local');
         return;
       }
-      // If backend rejected the Firebase user (e.g. 403 unprovisioned), sign out Firebase client
       if (firebaseAuth.currentUser) {
         await signOut(firebaseAuth).catch(() => {});
       }
@@ -146,11 +151,66 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const loginWithGoogle = useCallback(async () => {
+  const registerAccount = useCallback(async (data: RegisterRequest) => {
+    try {
+      const credential = await createUserWithEmailAndPassword(
+        firebaseAuth,
+        data.email,
+        data.password
+      );
+      await updateProfile(credential.user, { displayName: data.name });
+      const idToken = await credential.user.getIdToken(true);
+      const response = await authService.registerWithFirebase({
+        idToken,
+        name: data.name,
+        phone: data.phone || undefined,
+      });
+      localStorage.setItem('o2a_token', response.access_token);
+      setToken(response.access_token);
+      setUser(response.user);
+      setAuthProvider('firebase');
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: string }).code)
+          : '';
+      if (FIREBASE_PROVIDER_DISABLED_CODES.has(code)) {
+        const response = await authService.register(data);
+        localStorage.setItem('o2a_token', response.access_token);
+        setToken(response.access_token);
+        setUser(response.user);
+        setAuthProvider('local');
+        return;
+      }
+      if (firebaseAuth.currentUser) {
+        await signOut(firebaseAuth).catch(() => {});
+      }
+      throw err;
+    }
+  }, []);
+
+  const loginWithGoogle = useCallback(async (allowSignup = false) => {
     const credential = await signInWithPopup(firebaseAuth, googleProvider);
     try {
       const idToken = await credential.user.getIdToken();
-      const response = await authService.loginWithFirebase(idToken);
+      let response;
+      if (allowSignup) {
+        try {
+          response = await authService.registerWithFirebase({
+            idToken,
+            name: credential.user.displayName || undefined,
+          });
+        } catch (regErr) {
+          const status = (regErr as { response?: { status?: number } })?.response?.status;
+          if (status === 409) {
+            response = await authService.loginWithFirebase(idToken);
+          } else {
+            throw regErr;
+          }
+        }
+      } else {
+        response = await authService.loginWithFirebase(idToken);
+      }
       localStorage.setItem('o2a_token', response.access_token);
       setToken(response.access_token);
       setUser(response.user);
@@ -210,6 +270,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAuthenticated: Boolean(user && token),
         authProvider,
         login,
+        registerAccount,
         loginWithGoogle,
         sendPasswordReset,
         logout,

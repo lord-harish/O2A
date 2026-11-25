@@ -103,3 +103,40 @@ def test_firebase_bearer_token_enforces_rbac(client, salesman_user, admin_user):
             ).status_code
             == 200
         )
+
+
+def test_firebase_register_creates_user_with_default_salesman_role(client, admin_user):
+    new_claims = {
+        "uid": "fb-new-signup-001",
+        "sub": "fb-new-signup-001",
+        "email": "signup.user@o2a.com",
+        "name": "Firebase Signup User",
+        "firebase": {"sign_in_provider": "password"},
+    }
+    with patch("app.api.auth.verify_firebase_id_token", return_value=new_claims):
+        res = client.post(
+            "/api/auth/firebase/register",
+            json={
+                "id_token": "mock-firebase-signup-token",
+                "name": "Signup User",
+                "phone": "9444000999",
+            },
+        )
+    assert res.status_code == 201
+    data = res.json()
+    assert data["user"]["email"] == "signup.user@o2a.com"
+    assert data["user"]["firebase_uid"] == "fb-new-signup-001"
+    assert data["user"]["roles"] == ["SALESMAN"]
+
+    # Duplicate email via Firebase register should return 409
+    dup_claims = {
+        "uid": "fb-dup-uid",
+        "sub": "fb-dup-uid",
+        "email": admin_user.email,
+    }
+    with patch("app.api.auth.verify_firebase_id_token", return_value=dup_claims):
+        dup_res = client.post(
+            "/api/auth/firebase/register",
+            json={"id_token": "mock-dup-token"},
+        )
+    assert dup_res.status_code == 409

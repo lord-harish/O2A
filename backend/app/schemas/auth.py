@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, field_validator
+import re
+from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
 
 
 class LoginRequest(BaseModel):
@@ -8,8 +9,52 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class RegisterRequest(BaseModel):
+    name: str
+    email: EmailStr
+    phone: str | None = None
+    password: str
+
+    @field_validator("name")
+    @classmethod
+    def name_non_empty(cls, v: str) -> str:
+        if not v or not v.strip():
+            raise ValueError("Full name is required")
+        return v.strip()
+
+    @field_validator("password")
+    @classmethod
+    def password_min_len(cls, v: str) -> str:
+        if len(v) < 6:
+            raise ValueError("Password must be at least 6 characters")
+        return v
+
+    @field_validator("phone")
+    @classmethod
+    def phone_valid(cls, v: str | None) -> str | None:
+        if v is not None and v.strip() != "":
+            cleaned = re.sub(r"[\s\-\+\(\)]", "", v)
+            if not cleaned.isdigit() or len(cleaned) < 10:
+                raise ValueError("Enter a valid phone number")
+            return v.strip()
+        return None
+
+
 class FirebaseLoginRequest(BaseModel):
     id_token: str
+
+    @field_validator("id_token")
+    @classmethod
+    def token_non_empty(cls, v: str) -> str:
+        if not v or not v.strip():
+            raise ValueError("Firebase ID token is required")
+        return v.strip()
+
+
+class FirebaseRegisterRequest(BaseModel):
+    id_token: str
+    name: str | None = None
+    phone: str | None = None
 
     @field_validator("id_token")
     @classmethod

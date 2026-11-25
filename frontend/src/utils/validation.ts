@@ -10,6 +10,24 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Password is required'),
 });
 
+export const registerSchema = z
+  .object({
+    name: z.string().trim().min(2, 'Full name must be at least 2 characters').max(100),
+    email: z.string().trim().min(1, 'Email is required').email('Enter a valid email address'),
+    phone: z
+      .string()
+      .trim()
+      .optional()
+      .or(z.literal(''))
+      .refine((val) => !val || PHONE_REGEX.test(val), 'Enter a valid phone number (at least 10 digits)'),
+    password: z.string().min(6, 'Password must be at least 6 characters'),
+    confirmPassword: z.string().min(1, 'Please confirm your password'),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  });
+
 export const customerSchema = z.object({
   customer_code: z.string().trim().min(1, 'Customer code is required').max(20),
   name: z.string().trim().min(1, 'Customer name is required').max(200),
