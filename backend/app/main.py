@@ -12,9 +12,14 @@ from app.api.auth import router as auth_router
 from app.api.boms import router as boms_router
 from app.api.customers import router as customers_router
 from app.api.dashboard import router as dashboard_router
+from app.api.dispatches import router as dispatches_router
+from app.api.invoices import router as invoices_router
+from app.api.orders import router as orders_router
 from app.api.packaging_materials import router as packaging_materials_router
 from app.api.products import router as products_router
 from app.api.raw_materials import router as raw_materials_router
+from app.api.settings import router as settings_router
+from app.api.stock import router as stock_router
 from app.api.suppliers import router as suppliers_router
 from app.api.users import router as users_router
 from app.core.config import settings
@@ -62,6 +67,11 @@ app.include_router(suppliers_router, prefix="/api/suppliers", tags=["Suppliers"]
 app.include_router(boms_router, prefix="/api/boms", tags=["BOM"])
 app.include_router(dashboard_router, prefix="/api/dashboard", tags=["Dashboard"])
 app.include_router(audit_logs_router, prefix="/api/audit-logs", tags=["Audit Logs"])
+app.include_router(orders_router, prefix="/api/orders", tags=["Sales Orders"])
+app.include_router(invoices_router, prefix="/api/invoices", tags=["Invoices"])
+app.include_router(dispatches_router, prefix="/api/dispatches", tags=["Dispatches"])
+app.include_router(stock_router, prefix="/api/stock", tags=["Stock Ledger"])
+app.include_router(settings_router, prefix="/api/settings", tags=["Settings"])
 
 
 @app.get("/")

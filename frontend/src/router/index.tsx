@@ -10,6 +10,7 @@ import Unauthorized from '@/pages/Unauthorized';
 import NotFound from '@/pages/NotFound';
 import CustomerList from '@/pages/customers/CustomerList';
 import CustomerForm from '@/pages/customers/CustomerForm';
+import CustomerSales from '@/pages/customers/CustomerSales';
 import ProductList from '@/pages/products/ProductList';
 import ProductForm from '@/pages/products/ProductForm';
 import RawMaterialList from '@/pages/raw-materials/RawMaterialList';
@@ -23,6 +24,14 @@ import BomForm from '@/pages/bom/BomForm';
 import BomDetail from '@/pages/bom/BomDetail';
 import UsersPage from '@/pages/UsersPage';
 import AuditLogsPage from '@/pages/AuditLogsPage';
+import OrderList from '@/pages/orders/OrderList';
+import QuickOrderPage from '@/pages/orders/QuickOrderPage';
+import OrderDetail from '@/pages/orders/OrderDetail';
+import InvoiceList from '@/pages/invoices/InvoiceList';
+import InvoiceDetail from '@/pages/invoices/InvoiceDetail';
+import DispatchList from '@/pages/dispatches/DispatchList';
+import FinishedStockPage from '@/pages/stock/FinishedStockPage';
+import CompanySettingsPage from '@/pages/settings/CompanySettingsPage';
 
 function ProtectedRoute({ allowedRoles }: { allowedRoles?: string[] }) {
   const { loading, isAuthenticated, hasAnyRole } = useAuth();
@@ -56,9 +65,27 @@ export default function AppRouter() {
           <Route index element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<Dashboard />} />
 
+          {/* Sales Loop (Phase 2) */}
+          <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'SALESMAN', 'OWNER', 'ACCOUNTANT', 'AUDITOR']} />}>
+            <Route path="/orders" element={<OrderList />} />
+            <Route path="/orders/:id" element={<OrderDetail />} />
+            <Route path="/invoices" element={<InvoiceList />} />
+            <Route path="/invoices/:id" element={<InvoiceDetail />} />
+            <Route path="/dispatches" element={<DispatchList />} />
+          </Route>
+          <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'SALESMAN']} />}>
+            <Route path="/orders/new" element={<QuickOrderPage />} />
+          </Route>
+
+          {/* Finished Stock Ledger */}
+          <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'PRODUCTION', 'OWNER', 'AUDITOR', 'ACCOUNTANT']} />}>
+            <Route path="/stock" element={<FinishedStockPage />} />
+          </Route>
+
           {/* Customers */}
           <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'SALESMAN', 'ACCOUNTANT', 'OWNER', 'AUDITOR']} />}>
             <Route path="/customers" element={<CustomerList />} />
+            <Route path="/customers/:id/sales" element={<CustomerSales />} />
           </Route>
           <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
             <Route path="/customers/new" element={<CustomerForm />} />
@@ -103,9 +130,10 @@ export default function AppRouter() {
             <Route path="/bom/:id/edit" element={<BomForm />} />
           </Route>
 
-          {/* Users & Audit */}
+          {/* Users, Audit, Settings */}
           <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
             <Route path="/users" element={<UsersPage />} />
+            <Route path="/settings" element={<CompanySettingsPage />} />
           </Route>
           <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'AUDITOR', 'OWNER', 'ACCOUNTANT']} />}>
             <Route path="/audit-logs" element={<AuditLogsPage />} />

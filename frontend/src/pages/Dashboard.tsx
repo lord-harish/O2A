@@ -3,7 +3,10 @@ import {
   Box,
   CheckCircle2,
   ClipboardList,
+  FileText,
   Package,
+  Send,
+  ShoppingCart,
   Truck,
   Users,
   Wheat,
@@ -35,6 +38,27 @@ export default function Dashboard() {
   }
 
   const statCards = [
+    {
+      label: 'Pending Orders',
+      value: data?.pending_orders ?? 0,
+      icon: ShoppingCart,
+      color: 'bg-amber-50 text-amber-600',
+      visible: hasAnyRole(['ADMIN', 'SALESMAN', 'OWNER', 'ACCOUNTANT', 'AUDITOR']),
+    },
+    {
+      label: 'Posted Invoices',
+      value: data?.posted_invoices ?? 0,
+      icon: FileText,
+      color: 'bg-indigo-50 text-indigo-600',
+      visible: hasAnyRole(['ADMIN', 'OWNER', 'ACCOUNTANT', 'AUDITOR']),
+    },
+    {
+      label: 'Posted Dispatches',
+      value: data?.posted_dispatches ?? 0,
+      icon: Send,
+      color: 'bg-emerald-50 text-emerald-600',
+      visible: hasAnyRole(['ADMIN', 'OWNER', 'ACCOUNTANT', 'AUDITOR']),
+    },
     {
       label: 'Products',
       value: data?.products ?? 0,
@@ -84,7 +108,7 @@ export default function Dashboard() {
       <div>
         <h1 className="text-2xl font-bold text-slate-900">O2A Dashboard</h1>
         <p className="text-sm text-slate-500 mt-1">
-          Welcome back, {user?.name}. Overview of active Phase 1 master records.
+          Welcome back, {user?.name}. Live operational overview from database records.
         </p>
       </div>
 

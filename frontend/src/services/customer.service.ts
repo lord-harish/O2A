@@ -1,5 +1,5 @@
 import api from '@/services/api';
-import type { Customer, PaginatedResponse } from '@/types';
+import type { Customer, CustomerSalesSummary, PaginatedResponse } from '@/types';
 
 export const customerService = {
   async getAll(params?: {
@@ -26,6 +26,10 @@ export const customerService = {
   },
   async updateStatus(id: string, is_active: boolean): Promise<Customer> {
     const res = await api.patch<Customer>(`/customers/${id}/status`, { is_active });
+    return res.data;
+  },
+  async getSalesSummary(id: string): Promise<CustomerSalesSummary> {
+    const res = await api.get<CustomerSalesSummary>(`/customers/${id}/sales`);
     return res.data;
   },
 };

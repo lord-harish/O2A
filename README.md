@@ -197,25 +197,33 @@ pytest tests/ -v
 
 ---
 
-## 15. Phase 1 Features
+## 15. Phase 1 & Phase 2 Features
 
-- Secure JWT authentication + bcrypt password hashing + login/logout audit events
+### Phase 1 (Foundation & Master Data)
+- Secure Firebase Authentication + local JWT fallback + bcrypt password hashing + login/logout audit events
 - Role-based route guards (backend `RoleChecker` + frontend `ProtectedRoute` + 403 Access Denied view)
-- Role-aware Dashboard displaying live master-data counts and system health status
+- Role-aware Dashboard displaying live master-data & sales counts and system health status
 - User management foundation (Admin only)
-- Customer Master (search, type/status filters, GSTIN validation, activate/deactivate)
+- Customer Master (search, type/status filters, GSTIN validation, activate/deactivate, customer sales summary)
 - Product Master (pack size, decimal-safe pricing, effective-dated `product_prices` history, GST rate & HSN)
 - Raw Material Master & Packaging Material Master (separated inventory masters, unit validation, reorder levels)
 - Supplier Master
 - Versioned BOM Master (raw + packaging items, version cloning with automatic superseding of prior active version)
 - Read-only Audit Log viewer
 
+### Phase 2 (Sales → Order → Approval → GST Invoice → Dispatch)
+- Mobile-first Salesman quick order entry (Customer selection → Product quantity stepper → Server-calculated Review → Submit)
+- Controlled order lifecycle (`DRAFT` → `SUBMITTED` → `UNDER_REVIEW` → `APPROVED` / `REJECTED` → `INVOICED` → `PARTIALLY_DISPATCHED` / `DISPATCHED`)
+- Configurable Company & GST Settings (place-of-supply intra-state CGST+SGST vs inter-state IGST via `TaxService`)
+- Ledger-based Finished Goods Stock (`stock_movements`) with reservation checks to prevent over-commitment and negative stock
+- Sequential financial-year GST Invoices (`INV/2026-27/000001`), ReportLab PDF download, secure tokenized sharing link, and controlled cancellation
+- Atomic Dispatch posting that writes negative `DISPATCH` stock movements and updates order status
+
 ---
 
-## 16. Planned Phase 2 / 3 / 4 Features
+## 16. Planned Phase 3 / 4 Features
 
-The following modules are intentionally marked **Soon** in the navigation shell and are **not** implemented in Phase 1:
+The following modules are marked **Soon** in the navigation shell and are **not** implemented yet:
 
-- **Phase 2 (Sales & Dispatch):** Salesman order entry, Admin order verification, GST invoice generation, dispatch management, finished-goods stock reduction, receivables/payments
-- **Phase 3 (Production & Inventory):** Purchase orders, stock movement ledger, production runs, production variance tracking, batch costing
-- **Phase 4 (Reports & Audit):** Monthly audit reports, owner analytics, Tally export, e-Invoice, e-Way Bill, offline salesman order synchronization
+- **Phase 3 (Production & Inventory):** Purchase orders, raw/packaging stock movement ledger, production runs, actual consumption, yield/wastage/variance tracking, batch costing
+- **Phase 4 (Reports & Audit):** Receivables/payments/ageing, monthly audit reports, owner analytics, Tally export, e-Invoice, e-Way Bill, offline salesman order synchronization

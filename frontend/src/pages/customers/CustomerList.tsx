@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Eye, Pencil, Plus, Users } from 'lucide-react';
+import { Eye, Pencil, Plus, TrendingUp, Users } from 'lucide-react';
 import { customerService } from '@/services/customer.service';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -90,6 +90,14 @@ export default function CustomerList() {
         <div className="flex items-center gap-1.5">
           <Button variant="ghost" size="sm" onClick={() => setViewItem(c)} title="View details">
             <Eye className="w-4 h-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate(`/customers/${c.id}/sales`)}
+            title="Customer sales history"
+          >
+            <TrendingUp className="w-4 h-4" />
           </Button>
           {isAdmin && (
             <Button

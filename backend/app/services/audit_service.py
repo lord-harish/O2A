@@ -17,6 +17,7 @@ def log_action(
     old_values: dict[str, Any] | None = None,
     new_values: dict[str, Any] | None = None,
     ip_address: str | None = None,
+    commit: bool = True,
 ) -> AuditLog:
     entry = AuditLog(
         id=str(uuid4()),
@@ -29,8 +30,11 @@ def log_action(
         ip_address=ip_address,
     )
     db.add(entry)
-    db.commit()
-    db.refresh(entry)
+    if commit:
+        db.commit()
+        db.refresh(entry)
+    else:
+        db.flush()
     return entry
 
 

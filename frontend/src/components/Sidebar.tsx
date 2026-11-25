@@ -5,8 +5,10 @@ import {
   ClipboardList,
   Factory,
   FileSearch,
+  FileText,
   LayoutDashboard,
   Package,
+  Send,
   Settings,
   ShieldCheck,
   ShoppingCart,
@@ -33,9 +35,11 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
-  { label: 'Orders', icon: ShoppingCart, comingSoon: true, roles: ['ADMIN', 'SALESMAN', 'OWNER', 'ACCOUNTANT'] },
+  { label: 'Orders', to: '/orders', icon: ShoppingCart, roles: ['ADMIN', 'SALESMAN', 'OWNER', 'ACCOUNTANT', 'AUDITOR'] },
+  { label: 'Invoices', to: '/invoices', icon: FileText, roles: ['ADMIN', 'SALESMAN', 'OWNER', 'ACCOUNTANT', 'AUDITOR'] },
+  { label: 'Dispatches', to: '/dispatches', icon: Send, roles: ['ADMIN', 'SALESMAN', 'OWNER', 'ACCOUNTANT', 'AUDITOR'] },
+  { label: 'Finished Stock', to: '/stock', icon: Warehouse, roles: ['ADMIN', 'PRODUCTION', 'OWNER', 'AUDITOR'] },
   { label: 'Production', icon: Factory, comingSoon: true, roles: ['ADMIN', 'PRODUCTION', 'OWNER'] },
-  { label: 'Inventory', icon: Warehouse, comingSoon: true, roles: ['ADMIN', 'PRODUCTION', 'OWNER'] },
   { label: 'Customers', to: '/customers', icon: Users, roles: ['ADMIN', 'SALESMAN', 'ACCOUNTANT', 'OWNER', 'AUDITOR'] },
   { label: 'Products', to: '/products', icon: Package, roles: ['ADMIN', 'PRODUCTION', 'SALESMAN', 'ACCOUNTANT', 'OWNER', 'AUDITOR'] },
   { label: 'Raw Materials', to: '/raw-materials', icon: Wheat, roles: ['ADMIN', 'PRODUCTION'] },
@@ -45,7 +49,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Users', to: '/users', icon: ShieldCheck, roles: ['ADMIN'] },
   { label: 'Audit Logs', to: '/audit-logs', icon: FileSearch, roles: ['ADMIN', 'AUDITOR', 'OWNER', 'ACCOUNTANT'] },
   { label: 'Reports', icon: BarChart3, comingSoon: true, roles: ['ADMIN', 'ACCOUNTANT', 'OWNER', 'AUDITOR'] },
-  { label: 'Settings', icon: Settings, comingSoon: true, roles: ['ADMIN'] },
+  { label: 'Settings', to: '/settings', icon: Settings, roles: ['ADMIN'] },
 ];
 
 export function Sidebar({ isOpen, onClose }: SidebarProps) {
@@ -119,7 +123,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       </nav>
 
       <div className="p-4 border-t border-slate-200 text-xs text-slate-400">
-        Phase 1 · Master Data Foundation
+        Phase 2 · Sales & Dispatch Loop
       </div>
     </div>
   );

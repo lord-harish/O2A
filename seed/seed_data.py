@@ -18,10 +18,12 @@ if BACKEND_DIR not in sys.path:
 from app.core.database import Base, SessionLocal, engine
 from app.core.security import get_password_hash
 from app.models.bom import BOM, BOMItem
+from app.models.company_settings import CompanySettings
 from app.models.customer import Customer
 from app.models.packaging_material import PackagingMaterial
 from app.models.product import Product, ProductPrice
 from app.models.raw_material import RawMaterial
+from app.models.stock_movement import StockMovement
 from app.models.supplier import Supplier
 from app.models.user import Role, User, UserRole
 
@@ -32,7 +34,50 @@ def seed() -> None:
     db = SessionLocal()
     try:
         if db.query(Role).first():
-            print("Database already seeded. Skipping...")
+            # Ensure Phase 2 seed data is present even on an existing Phase 1 database
+            added_phase2 = False
+            if not db.query(CompanySettings).first():
+                db.add(
+                    CompanySettings(
+                        id=str(uuid4()),
+                        company_name="O2A Foods Pvt. Ltd.",
+                        company_address="Plot 14, SIDCO Food Industrial Park, Chennai, Tamil Nadu - 600098",
+                        company_state="Tamil Nadu",
+                        company_state_code="33",
+                        company_gstin="33AABCO1234F1Z5",
+                        invoice_prefix="INV",
+                        financial_year="2026-27",
+                    )
+                )
+                added_phase2 = True
+            if not db.query(StockMovement).first():
+                murukku = db.query(Product).filter(Product.product_code == "MUR-200").first()
+                mixture = db.query(Product).filter(Product.product_code == "MIX-250").first()
+                ribbon = db.query(Product).filter(Product.product_code == "RIB-200").first()
+                for prod, qty, note in [
+                    (murukku, Decimal("238.0000"), "Benchmark finished goods stock (50 opening + 188 production)"),
+                    (mixture, Decimal("120.0000"), "Initial finished goods stock"),
+                    (ribbon, Decimal("90.0000"), "Initial finished goods stock"),
+                ]:
+                    if prod:
+                        db.add(
+                            StockMovement(
+                                id=str(uuid4()),
+                                item_type="FINISHED_GOOD",
+                                item_id=prod.id,
+                                movement_type="OPENING_STOCK",
+                                quantity=qty,
+                                unit="packet",
+                                source_type="SEED",
+                                notes=note,
+                            )
+                        )
+                        added_phase2 = True
+            if added_phase2:
+                db.commit()
+                print("Applied Phase 2 seed additions (CompanySettings & initial Finished Goods stock).")
+            else:
+                print("Database already seeded. Skipping...")
             return
 
         print("Seeding O2A database...")
@@ -291,6 +336,44 @@ def seed() -> None:
             db.add(BOMItem(id=str(uuid4()), bom_id=bom.id, **bid))
         db.flush()
         print(f"  Created benchmark BOM for Murukku 200 g with {len(bom_items_data)} items")
+
+        # === COMPANY GST SETTINGS ===
+        if not db.query(CompanySettings).first():
+            db.add(
+                CompanySettings(
+                    id=str(uuid4()),
+                    company_name="O2A Foods Pvt. Ltd.",
+                    company_address="Plot 14, SIDCO Food Industrial Park, Chennai, Tamil Nadu - 600098",
+                    company_state="Tamil Nadu",
+                    company_state_code="33",
+                    company_gstin="33AABCO1234F1Z5",
+                    invoice_prefix="INV",
+                    financial_year="2026-27",
+                )
+            )
+            print("  Created company GST configuration (Tamil Nadu)")
+
+        # === INITIAL FINISHED GOODS STOCK LEDGER (Benchmark: 238 packets Murukku 200 g) ===
+        if not db.query(StockMovement).first():
+            stock_seed = [
+                (products["MUR-200"].id, Decimal("238.0000"), "packet", "Benchmark finished goods stock (50 opening + 188 production)"),
+                (products["MIX-250"].id, Decimal("120.0000"), "packet", "Initial finished goods stock"),
+                (products["RIB-200"].id, Decimal("90.0000"), "packet", "Initial finished goods stock"),
+            ]
+            for pid, qty, unit, note in stock_seed:
+                db.add(
+                    StockMovement(
+                        id=str(uuid4()),
+                        item_type="FINISHED_GOOD",
+                        item_id=pid,
+                        movement_type="OPENING_STOCK",
+                        quantity=qty,
+                        unit=unit,
+                        source_type="SEED",
+                        notes=note,
+                    )
+                )
+            print("  Seeded finished goods stock movements (Murukku 200 g = 238 packets)")
 
         db.commit()
         print("\nDatabase seeded successfully!")

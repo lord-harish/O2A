@@ -8,7 +8,7 @@ from app.core.dependencies import RoleChecker
 from app.models.user import User
 from app.schemas.common import StatusUpdate
 from app.schemas.customer import CustomerCreate, CustomerResponse, CustomerUpdate
-from app.services import audit_service, customer_service
+from app.services import audit_service, customer_service, order_service
 
 router = APIRouter()
 
@@ -76,6 +76,22 @@ async def get_customer(
     if not customer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found")
     return CustomerResponse.model_validate(customer)
+
+
+@router.get("/{customer_id}/sales")
+async def get_customer_sales(
+    customer_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(read_roles),
+):
+    is_salesman_only = any(r.name.upper() == "SALESMAN" for r in current_user.roles) and not any(
+        r.name.upper() in ("ADMIN", "OWNER", "ACCOUNTANT", "AUDITOR") for r in current_user.roles
+    )
+    return order_service.get_customer_sales_summary(
+        db=db,
+        customer_id=customer_id,
+        salesman_id=current_user.id if is_salesman_only else None,
+    )
 
 
 @router.put("/{customer_id}", response_model=CustomerResponse)
