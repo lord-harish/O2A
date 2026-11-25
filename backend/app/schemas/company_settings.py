@@ -13,6 +13,14 @@ class CompanySettingsUpdate(BaseModel):
     company_gstin: str | None = None
     invoice_prefix: str = "INV"
     financial_year: str = "2026-27"
+    production_variance_tolerance: float = 3.0
+
+    @field_validator("production_variance_tolerance")
+    @classmethod
+    def tolerance_non_negative(cls, v: float) -> float:
+        if v < 0 or v > 100:
+            raise ValueError("Variance tolerance must be between 0 and 100")
+        return v
 
     @field_validator("company_name", "company_state", "invoice_prefix", "financial_year")
     @classmethod
@@ -42,6 +50,7 @@ class CompanySettingsResponse(BaseModel):
     company_gstin: str | None = None
     invoice_prefix: str
     financial_year: str
+    production_variance_tolerance: float = 3.0
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

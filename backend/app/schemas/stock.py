@@ -10,6 +10,7 @@ class StockMovementCreate(BaseModel):
     movement_type: str = "OPENING_STOCK"
     quantity: float
     unit: str = "packet"
+    unit_cost: float = 0.0
     source_type: str | None = "OPENING"
     source_id: str | None = None
     notes: str | None = None
@@ -29,6 +30,13 @@ class StockMovementCreate(BaseModel):
             raise ValueError("Quantity cannot be zero")
         return v
 
+    @field_validator("unit_cost")
+    @classmethod
+    def non_negative_cost(cls, v: float) -> float:
+        if v < 0:
+            raise ValueError("Unit cost cannot be negative")
+        return v
+
 
 class StockMovementResponse(BaseModel):
     id: str
@@ -37,6 +45,8 @@ class StockMovementResponse(BaseModel):
     movement_type: str
     quantity: float
     unit: str
+    unit_cost: float = 0.0
+    total_cost: float = 0.0
     source_type: str | None = None
     source_id: str | None = None
     notes: str | None = None
@@ -54,6 +64,68 @@ class FinishedGoodStockSummary(BaseModel):
     on_hand: float
     reserved: float
     available: float
+
+
+class InventoryBalanceResponse(BaseModel):
+    item_type: str
+    item_id: str
+    item_code: str
+    item_name: str
+    category: str | None = None
+    base_unit: str
+    current_quantity: float
+    display_quantity: float
+    display_unit: str
+    weighted_avg_cost: float
+    display_unit_cost: float
+    reorder_level: float
+    is_low_stock: bool
+
+
+class StockLedgerRowResponse(BaseModel):
+    id: str
+    date: datetime
+    item_type: str
+    item_id: str
+    item_code: str
+    item_name: str
+    movement_type: str
+    reference: str
+    qty_in: float
+    qty_out: float
+    running_balance: float
+    unit: str
+    unit_cost: float
+    total_cost: float
+    user_name: str | None = None
+    notes: str | None = None
+
+
+class StockReconciliationItem(BaseModel):
+    item_type: str
+    item_id: str
+    item_code: str
+    item_name: str
+    unit: str
+    ledger_balance: float
+    cached_balance: float
+    difference: float
+    status: str
+
+
+class StockReportRow(BaseModel):
+    item_type: str
+    item_id: str
+    item_code: str
+    item_name: str
+    unit: str
+    opening: float
+    receipts: float
+    production_issues: float
+    wastage: float
+    sales: float
+    adjustments: float
+    closing: float
 
 
 class StockCheckItem(BaseModel):

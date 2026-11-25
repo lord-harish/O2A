@@ -197,7 +197,7 @@ pytest tests/ -v
 
 ---
 
-## 15. Phase 1 & Phase 2 Features
+## 15. Phase 1, Phase 2 & Phase 3 Features
 
 ### Phase 1 (Foundation & Master Data)
 - Secure Firebase Authentication + local JWT fallback + bcrypt password hashing + login/logout audit events
@@ -208,22 +208,63 @@ pytest tests/ -v
 - Product Master (pack size, decimal-safe pricing, effective-dated `product_prices` history, GST rate & HSN)
 - Raw Material Master & Packaging Material Master (separated inventory masters, unit validation, reorder levels)
 - Supplier Master
-- Versioned BOM Master (raw + packaging items, version cloning with automatic superseding of prior active version)
+- Versioned BOM Master (raw + packaging items, version cloning with automatic superseding of prior active version, activate/deactivate endpoints)
 - Read-only Audit Log viewer
 
 ### Phase 2 (Sales → Order → Approval → GST Invoice → Dispatch)
 - Mobile-first Salesman quick order entry (Customer selection → Product quantity stepper → Server-calculated Review → Submit)
 - Controlled order lifecycle (`DRAFT` → `SUBMITTED` → `UNDER_REVIEW` → `APPROVED` / `REJECTED` → `INVOICED` → `PARTIALLY_DISPATCHED` / `DISPATCHED`)
-- Configurable Company & GST Settings (place-of-supply intra-state CGST+SGST vs inter-state IGST via `TaxService`)
+- Configurable Company & GST Settings (place-of-supply intra-state CGST+SGST vs inter-state IGST via `TaxService`, plus configurable `production_variance_tolerance`)
 - Ledger-based Finished Goods Stock (`stock_movements`) with reservation checks to prevent over-commitment and negative stock
 - Sequential financial-year GST Invoices (`INV/2026-27/000001`), ReportLab PDF download, secure tokenized sharing link, and controlled cancellation
 - Atomic Dispatch posting that writes negative `DISPATCH` stock movements and updates order status
 
+### Phase 3 (Purchases, Production Runs, Inventory Ledger, Costing & Variance)
+- **Raw Material & Packaging Purchases (`/api/purchases`)**: Multi-item receipts (`DRAFT` → `POSTED` / `CANCELLED`), automatic stock inflow ledger entries (`PURCHASE_RECEIPT`), and Weighted Average Cost recalculation.
+- **Unit Conversion Engine (`unit_service.py`)**: Exact `Decimal` conversion between `kg ↔ g` (`1 kg = 1000 g`) and `L ↔ ml` (`1 L = 1000 ml`), plus base-unit cost scaling.
+- **Production Run Workflow (`/api/production-runs`)**: BOM-scaled planned quantities (`BOM item qty × batch_count`), editable actual usage & damaged packaging/wastage in `DRAFT`, atomic `POSTED` execution blocking insufficient stock, and `CANCELLED` reversal restoring all ledger movements.
+- **Variance Engine (`variance_service.py`)**: Per-material consumption variance `(Actual - Planned) / Planned × 100` and batch yield variance `(Actual Output - Expected Output) / Expected Output × 100`, automatically flagged when `|Variance %| > production_variance_tolerance` (default `3.00%`).
+- **Batch Costing Engine (`costing_service.py`)**: Weighted Average Cost material/packaging valuation + direct batch overheads (`labour_cost + gas_cost + power_cost + other_overhead`) → `cost_per_packet = total_production_cost / actual_good_output`.
+- **Universal Stock Ledger & Reconciliation (`/api/inventory/*`)**: Chronological movement history with running balance, real-time balances (`StockBalance`), and `StockBalance` vs `SUM(StockMovement)` drift reconciliation.
+- **Production, Variance, Cost & Stock Reports (`/api/reports/*`)**: Filterable tables with one-click CSV and ReportLab PDF exports.
+
 ---
 
-## 16. Planned Phase 3 / 4 Features
+## 16. Phase 3 Architecture, Accounting & Benchmark
 
-The following modules are marked **Soon** in the navigation shell and are **not** implemented yet:
+### Weighted Average Cost (WAC) Formula
+For every positive inflow (`OPENING_STOCK`, `PURCHASE_RECEIPT`, `ADJUSTMENT_IN`):
+- `new_wac = (existing_qty × existing_wac + inflow_qty × inflow_unit_cost) / (existing_qty + inflow_qty)`
+- Issues (`PRODUCTION_ISSUE`, `WASTAGE`, `DISPATCH`) value stock at the current `weighted_avg_cost` without changing WAC.
 
-- **Phase 3 (Production & Inventory):** Purchase orders, raw/packaging stock movement ledger, production runs, actual consumption, yield/wastage/variance tracking, batch costing
-- **Phase 4 (Reports & Audit):** Receivables/payments/ageing, monthly audit reports, owner analytics, Tally export, e-Invoice, e-Way Bill, offline salesman order synchronization
+### Overhead Allocation & Costing Rule
+- Direct batch overhead (`labour_cost`, `gas_cost`, `power_cost`, `other_overhead`) is captured explicitly per Production Run and stored in `production_costs`.
+- `total_production_cost = total_material_cost + total_packaging_cost + total_overhead_cost`
+- `cost_per_packet = round(total_production_cost / actual_good_output, 2)`
+
+### Benchmark Verification Summary (Sections 61 & 62)
+1. **Opening Inventory**: Flour `100 kg @ ₹45/kg`, Oil `30 L @ ₹140/L`, Spice `5 kg @ ₹200/kg`, 200 g Pouch `500 pcs @ ₹2.50/pc`, Carton `30 pcs @ ₹15/pc`, Finished Murukku 200 g `50 packets`.
+2. **Purchase (`PO-2026-000001`)**: `+60 kg Flour @ ₹45/kg` → Flour = `160 kg @ ₹45/kg`.
+3. **Production Run (1 Batch Murukku 200 g, expected `200`)**:
+   - Consumption: Flour `40 kg` (`0.00%`), Oil `10.5 L` (`+5.00% FLAGGED`), Spice `1.2 kg` (`0.00%`), Pouches `188` used + `6` damaged = `194` (`-3.00%`, within threshold), Cartons `9` (`-10.00% FLAGGED`).
+   - Output: `188` good packets + `12` wastage → Yield `94.00%`, Yield Variance `-6.00% FLAGGED`.
+   - Costing: RM `₹3,510.00` + Packaging `₹620.00` + Overhead `₹1,800.00` (`₹1,200` Labour + `₹600` Gas/Power) = **`₹5,930.00` total**, **`₹31.54 / packet`**.
+   - Closing Stock: Flour `120 kg`, Oil `19.5 L`, Spice `3.8 kg`, Pouches `306`, Cartons `21`, Finished Murukku `50 + 188 = 238 packets`.
+4. **Sales Continuity**: Retailer A order `150 packets` (`₹7,875.00` incl. CGST+SGST) dispatched → `88 packets` remaining; Distributor B order `120 packets` flags **`32 packets` shortage**.
+
+### Assumptions & Scope Boundaries
+- Inventory valuation uses **Weighted Average Cost (WAC)** in base units (`g`, `ml`, `piece`, `packet`).
+- Master packing ratio between packets and cartons is modelled via BOM planned carton quantity (`10 cartons / 200 packets`), while actual carton usage (`9`) captures real floor variance independently.
+- Database migrations (`0001` through `0004`) can be applied cleanly on a fresh database via:
+  ```bash
+  cd backend
+  alembic upgrade head
+  python -m seed.seed_data
+  ```
+
+---
+
+## 17. Planned Phase 4 Features
+
+The following modules remain scoped for **Phase 4**:
+- Receivables/payments/ageing, monthly audit reports, owner analytics, Tally export, e-Invoice, e-Way Bill, offline salesman order synchronization

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from decimal import Decimal
 from fastapi import APIRouter, Depends
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -11,6 +13,8 @@ from app.models.dispatch import Dispatch
 from app.models.invoice import Invoice
 from app.models.packaging_material import PackagingMaterial
 from app.models.product import Product
+from app.models.production import ProductionConsumption, ProductionRun
+from app.models.purchase import Purchase
 from app.models.raw_material import RawMaterial
 from app.models.sales_order import SalesOrder
 from app.models.supplier import Supplier
@@ -38,6 +42,22 @@ async def get_dashboard_stats(
     ).count()
     total_orders = orders_query.count()
 
+    posted_runs = db.query(ProductionRun).filter(ProductionRun.status == "POSTED").all()
+    total_good_output = sum((Decimal(str(r.actual_good_output)) for r in posted_runs), Decimal("0"))
+    total_wastage = sum((Decimal(str(r.wastage_output)) for r in posted_runs), Decimal("0"))
+    avg_cost = (
+        sum((Decimal(str(r.cost_per_packet)) for r in posted_runs), Decimal("0")) / len(posted_runs)
+        if posted_runs
+        else Decimal("0")
+    )
+    yield_alerts = sum(1 for r in posted_runs if r.yield_flagged)
+    material_alerts = (
+        db.query(ProductionConsumption)
+        .join(ProductionRun, ProductionConsumption.production_run_id == ProductionRun.id)
+        .filter(ProductionRun.status == "POSTED", ProductionConsumption.is_flagged.is_(True))
+        .count()
+    )
+
     return {
         "products": db.query(Product).filter(Product.is_active.is_(True)).count(),
         "customers": db.query(Customer).filter(Customer.is_active.is_(True)).count(),
@@ -49,4 +69,10 @@ async def get_dashboard_stats(
         "total_orders": total_orders,
         "posted_invoices": db.query(Invoice).filter(Invoice.status == "POSTED").count(),
         "posted_dispatches": db.query(Dispatch).filter(Dispatch.status == "POSTED").count(),
+        "posted_purchases": db.query(Purchase).filter(Purchase.status == "POSTED").count(),
+        "production_runs_posted": len(posted_runs),
+        "production_good_output": float(total_good_output),
+        "production_wastage": float(total_wastage),
+        "variance_alerts": yield_alerts + material_alerts,
+        "avg_cost_per_packet": float(round(avg_cost, 2)),
     }

@@ -19,6 +19,8 @@ class StockMovement(Base):
     movement_type: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
     quantity: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
     unit: Mapped[str] = mapped_column(String(20), nullable=False)
+    unit_cost: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False, default=Decimal("0.0000"))
+    total_cost: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
     source_type: Mapped[str | None] = mapped_column(String(30), nullable=True, index=True)
     source_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)

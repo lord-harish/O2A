@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from decimal import Decimal
 from uuid import uuid4
 
 from sqlalchemy.orm import Session
@@ -20,6 +21,7 @@ def get_or_create_company_settings(db: Session) -> CompanySettings:
             company_gstin="33AABCO1234F1Z5",
             invoice_prefix="INV",
             financial_year="2026-27",
+            production_variance_tolerance=Decimal("3.00"),
         )
         db.add(settings_row)
         db.commit()
@@ -36,6 +38,9 @@ def update_company_settings(db: Session, payload: CompanySettingsUpdate) -> Comp
     settings_row.company_gstin = payload.company_gstin
     settings_row.invoice_prefix = payload.invoice_prefix.upper()
     settings_row.financial_year = payload.financial_year
+    settings_row.production_variance_tolerance = Decimal(
+        str(payload.production_variance_tolerance)
+    ).quantize(Decimal("0.01"))
     db.commit()
     db.refresh(settings_row)
     return settings_row

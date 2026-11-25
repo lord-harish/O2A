@@ -56,7 +56,7 @@ async def create_bom(
     audit_service.log_action(
         db=db,
         user_id=current_user.id,
-        action="CREATE",
+        action="BOM_CREATED",
         entity_type="BOM",
         entity_id=bom.id,
         new_values={"bom_code": bom.bom_code, "product_id": bom.product_id, "version": bom.version},
@@ -97,7 +97,7 @@ async def update_bom(
     audit_service.log_action(
         db=db,
         user_id=current_user.id,
-        action="UPDATE",
+        action="BOM_UPDATED",
         entity_type="BOM",
         entity_id=bom.id,
         old_values=old_values,
@@ -123,10 +123,52 @@ async def update_bom_status(
     audit_service.log_action(
         db=db,
         user_id=current_user.id,
-        action="ACTIVATE" if payload.is_active else "DEACTIVATE",
+        action="BOM_ACTIVATED" if payload.is_active else "BOM_DEACTIVATED",
         entity_type="BOM",
         entity_id=bom.id,
         new_values={"is_active": payload.is_active},
+        ip_address=ip,
+    )
+    return bom_service.serialize_bom(db, bom)
+
+
+@router.post("/{bom_id}/activate", response_model=BOMResponse)
+async def activate_bom(
+    bom_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(prod_access),
+):
+    bom = bom_service.update_bom_status(db, bom_id, True)
+    ip = request.client.host if request.client else None
+    audit_service.log_action(
+        db=db,
+        user_id=current_user.id,
+        action="BOM_ACTIVATED",
+        entity_type="BOM",
+        entity_id=bom.id,
+        new_values={"is_active": True},
+        ip_address=ip,
+    )
+    return bom_service.serialize_bom(db, bom)
+
+
+@router.post("/{bom_id}/deactivate", response_model=BOMResponse)
+async def deactivate_bom(
+    bom_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(prod_access),
+):
+    bom = bom_service.update_bom_status(db, bom_id, False)
+    ip = request.client.host if request.client else None
+    audit_service.log_action(
+        db=db,
+        user_id=current_user.id,
+        action="BOM_DEACTIVATED",
+        entity_type="BOM",
+        entity_id=bom.id,
+        new_values={"is_active": False},
         ip_address=ip,
     )
     return bom_service.serialize_bom(db, bom)
@@ -144,7 +186,7 @@ async def create_bom_version(
     audit_service.log_action(
         db=db,
         user_id=current_user.id,
-        action="CREATE",
+        action="BOM_CREATED",
         entity_type="BOM",
         entity_id=new_bom.id,
         new_values={

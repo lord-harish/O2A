@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+from decimal import Decimal
 from uuid import uuid4
 
-from sqlalchemy import String, Text
+from sqlalchemy import Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -20,3 +21,6 @@ class CompanySettings(Base, TimestampMixin):
     company_gstin: Mapped[str | None] = mapped_column(String(15), nullable=True)
     invoice_prefix: Mapped[str] = mapped_column(String(20), nullable=False, default="INV")
     financial_year: Mapped[str] = mapped_column(String(20), nullable=False, default="2026-27")
+    production_variance_tolerance: Mapped[Decimal] = mapped_column(
+        Numeric(5, 2), nullable=False, default=Decimal("3.00")
+    )

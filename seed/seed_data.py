@@ -10,7 +10,6 @@ from datetime import date
 from decimal import Decimal
 from uuid import uuid4
 
-# Ensure backend/ is on sys.path so `app.*` imports resolve from project root
 BACKEND_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "backend")
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
@@ -22,10 +21,102 @@ from app.models.company_settings import CompanySettings
 from app.models.customer import Customer
 from app.models.packaging_material import PackagingMaterial
 from app.models.product import Product, ProductPrice
+from app.models.purchase import Purchase, PurchaseItem
 from app.models.raw_material import RawMaterial
 from app.models.stock_movement import StockMovement
 from app.models.supplier import Supplier
 from app.models.user import Role, User, UserRole
+from app.services import stock_service
+
+
+def _seed_phase3_opening_and_purchase(db) -> bool:
+    added = False
+    flour = db.query(RawMaterial).filter(RawMaterial.material_code == "RM-001").first()
+    oil = db.query(RawMaterial).filter(RawMaterial.material_code == "RM-002").first()
+    spice = db.query(RawMaterial).filter(RawMaterial.material_code == "RM-003").first()
+    pouch = db.query(PackagingMaterial).filter(PackagingMaterial.material_code == "PKG-001").first()
+    carton = db.query(PackagingMaterial).filter(PackagingMaterial.material_code == "PKG-003").first()
+    murukku = db.query(Product).filter(Product.product_code == "MUR-200").first()
+
+    # Seed raw & packaging opening stock if missing
+    if flour and not db.query(StockMovement).filter(StockMovement.item_type == "RAW_MATERIAL").first():
+        opening_materials = [
+            ("RAW_MATERIAL", flour.id, Decimal("100"), "kg", Decimal("45.00"), "Opening balance: 100 kg Flour @ Rs 45/kg"),
+            ("RAW_MATERIAL", oil.id, Decimal("30"), "L", Decimal("140.00"), "Opening balance: 30 L Cooking Oil @ Rs 140/L"),
+            ("RAW_MATERIAL", spice.id, Decimal("5"), "kg", Decimal("200.00"), "Opening balance: 5 kg Spice Mix @ Rs 200/kg"),
+            ("PACKAGING", pouch.id, Decimal("500"), "piece", Decimal("2.50"), "Opening balance: 500 x 200g Pouch @ Rs 2.50"),
+            ("PACKAGING", carton.id, Decimal("30"), "piece", Decimal("15.00"), "Opening balance: 30 x Carton @ Rs 15.00"),
+        ]
+        for item_type, item_id, qty, unit, cost, note in opening_materials:
+            if item_id:
+                stock_service.record_stock_movement(
+                    db=db,
+                    item_type=item_type,
+                    item_id=item_id,
+                    movement_type="OPENING_BALANCE",
+                    quantity=qty,
+                    unit=unit,
+                    unit_cost=cost,
+                    source_type="SEED",
+                    notes=note,
+                    commit=False,
+                )
+        added = True
+
+    # Ensure Murukku FG opening stock exists (50 packets opening before benchmark production)
+    if murukku and not db.query(StockMovement).filter(
+        StockMovement.item_type == "FINISHED_GOOD",
+        StockMovement.item_id == murukku.id,
+    ).first():
+        stock_service.record_stock_movement(
+            db=db,
+            item_type="FINISHED_GOOD",
+            item_id=murukku.id,
+            movement_type="OPENING_BALANCE",
+            quantity=Decimal("50"),
+            unit="packet",
+            unit_cost=Decimal("31.54"),
+            source_type="SEED",
+            notes="Opening balance: 50 packets Murukku 200 g",
+            commit=False,
+        )
+        added = True
+
+    # Seed benchmark DRAFT Purchase: 60 kg Flour @ Rs 45/kg ready to inspect & post
+    sup1 = db.query(Supplier).filter(Supplier.supplier_code == "SUP-001").first()
+    if flour and sup1 and not db.query(Purchase).first():
+        po = Purchase(
+            id=str(uuid4()),
+            purchase_number="PO-2026-000001",
+            supplier_id=sup1.id,
+            purchase_date=date.today(),
+            status="DRAFT",
+            subtotal=Decimal("2700.00"),
+            tax_amount=Decimal("0.00"),
+            total_amount=Decimal("2700.00"),
+            notes="Benchmark Flour purchase (60 kg @ Rs 45/kg) — Post to receive into stock",
+        )
+        db.add(po)
+        db.flush()
+        db.add(
+            PurchaseItem(
+                id=str(uuid4()),
+                purchase_id=po.id,
+                material_type="RAW_MATERIAL",
+                material_id=flour.id,
+                quantity=Decimal("60.0000"),
+                unit="kg",
+                unit_price=Decimal("45.00"),
+                tax_rate=Decimal("0.00"),
+                taxable_amount=Decimal("2700.00"),
+                tax_amount=Decimal("0.00"),
+                total_amount=Decimal("2700.00"),
+                batch_number="FLR-2026-01",
+            )
+        )
+        added = True
+
+    return added
 
 
 def seed() -> None:
@@ -34,8 +125,7 @@ def seed() -> None:
     db = SessionLocal()
     try:
         if db.query(Role).first():
-            # Ensure Phase 2 seed data is present even on an existing Phase 1 database
-            added_phase2 = False
+            added = False
             if not db.query(CompanySettings).first():
                 db.add(
                     CompanySettings(
@@ -47,42 +137,21 @@ def seed() -> None:
                         company_gstin="33AABCO1234F1Z5",
                         invoice_prefix="INV",
                         financial_year="2026-27",
+                        production_variance_tolerance=Decimal("3.00"),
                     )
                 )
-                added_phase2 = True
-            if not db.query(StockMovement).first():
-                murukku = db.query(Product).filter(Product.product_code == "MUR-200").first()
-                mixture = db.query(Product).filter(Product.product_code == "MIX-250").first()
-                ribbon = db.query(Product).filter(Product.product_code == "RIB-200").first()
-                for prod, qty, note in [
-                    (murukku, Decimal("238.0000"), "Benchmark finished goods stock (50 opening + 188 production)"),
-                    (mixture, Decimal("120.0000"), "Initial finished goods stock"),
-                    (ribbon, Decimal("90.0000"), "Initial finished goods stock"),
-                ]:
-                    if prod:
-                        db.add(
-                            StockMovement(
-                                id=str(uuid4()),
-                                item_type="FINISHED_GOOD",
-                                item_id=prod.id,
-                                movement_type="OPENING_STOCK",
-                                quantity=qty,
-                                unit="packet",
-                                source_type="SEED",
-                                notes=note,
-                            )
-                        )
-                        added_phase2 = True
-            if added_phase2:
+                added = True
+            if _seed_phase3_opening_and_purchase(db):
+                added = True
+            if added:
                 db.commit()
-                print("Applied Phase 2 seed additions (CompanySettings & initial Finished Goods stock).")
+                print("Applied Phase 3 seed additions (opening stock & benchmark PO).")
             else:
                 print("Database already seeded. Skipping...")
             return
 
         print("Seeding O2A database...")
 
-        # === ROLES ===
         roles_data = [
             {"name": "ADMIN", "description": "Full master data and operational access"},
             {"name": "SALESMAN", "description": "Sales operations access"},
@@ -97,9 +166,7 @@ def seed() -> None:
             db.add(role)
             roles[rd["name"]] = role
         db.flush()
-        print(f"  Created {len(roles)} roles")
 
-        # === USERS ===
         password_hash = get_password_hash("password123")
         users_data = [
             {"name": "Admin User", "email": "admin@o2a.com", "phone": "9876543210", "role": "ADMIN"},
@@ -122,9 +189,7 @@ def seed() -> None:
             db.flush()
             db.add(UserRole(id=str(uuid4()), user_id=user.id, role_id=roles[ud["role"]].id))
         db.flush()
-        print(f"  Created {len(users_data)} users")
 
-        # === CUSTOMERS ===
         customers_data = [
             {
                 "customer_code": "CUS-001",
@@ -178,9 +243,7 @@ def seed() -> None:
         for cd in customers_data:
             db.add(Customer(id=str(uuid4()), **cd))
         db.flush()
-        print(f"  Created {len(customers_data)} customers")
 
-        # === PRODUCTS ===
         products: dict[str, Product] = {}
         products_data = [
             {
@@ -235,9 +298,7 @@ def seed() -> None:
                 )
             )
         db.flush()
-        print(f"  Created {len(products_data)} products with active price records")
 
-        # === RAW MATERIALS ===
         raw_materials: dict[str, RawMaterial] = {}
         rm_data = [
             {"material_code": "RM-001", "name": "Flour", "description": "Rice & gram flour base", "category": "Grain", "base_unit": "g", "reorder_level": Decimal("50000.00")},
@@ -251,9 +312,7 @@ def seed() -> None:
             db.add(rm)
             raw_materials[rmd["material_code"]] = rm
         db.flush()
-        print(f"  Created {len(rm_data)} raw materials")
 
-        # === PACKAGING MATERIALS ===
         pkg_materials: dict[str, PackagingMaterial] = {}
         pkg_data = [
             {"material_code": "PKG-001", "name": "200 g Pouch", "description": "Laminated food-grade pouch for 200 g product", "base_unit": "piece", "reorder_level": Decimal("1000.00")},
@@ -266,9 +325,7 @@ def seed() -> None:
             db.add(pkg)
             pkg_materials[pkgd["material_code"]] = pkg
         db.flush()
-        print(f"  Created {len(pkg_data)} packaging materials")
 
-        # === SUPPLIERS ===
         suppliers_data = [
             {
                 "supplier_code": "SUP-001",
@@ -307,16 +364,14 @@ def seed() -> None:
         for sd in suppliers_data:
             db.add(Supplier(id=str(uuid4()), **sd))
         db.flush()
-        print(f"  Created {len(suppliers_data)} suppliers")
 
-        # === BOM (Murukku 200 g - Benchmark) ===
         murukku = products["MUR-200"]
         bom = BOM(
             id=str(uuid4()),
             bom_code="BOM-MUR-200-V1",
             product_id=murukku.id,
-            batch_size=Decimal("51.20"),
-            batch_unit="kg",
+            batch_size=Decimal("1.00"),
+            batch_unit="packet",
             expected_output=Decimal("200.00"),
             output_unit="packet",
             version=1,
@@ -335,55 +390,25 @@ def seed() -> None:
         for bid in bom_items_data:
             db.add(BOMItem(id=str(uuid4()), bom_id=bom.id, **bid))
         db.flush()
-        print(f"  Created benchmark BOM for Murukku 200 g with {len(bom_items_data)} items")
 
-        # === COMPANY GST SETTINGS ===
-        if not db.query(CompanySettings).first():
-            db.add(
-                CompanySettings(
-                    id=str(uuid4()),
-                    company_name="O2A Foods Pvt. Ltd.",
-                    company_address="Plot 14, SIDCO Food Industrial Park, Chennai, Tamil Nadu - 600098",
-                    company_state="Tamil Nadu",
-                    company_state_code="33",
-                    company_gstin="33AABCO1234F1Z5",
-                    invoice_prefix="INV",
-                    financial_year="2026-27",
-                )
+        db.add(
+            CompanySettings(
+                id=str(uuid4()),
+                company_name="O2A Foods Pvt. Ltd.",
+                company_address="Plot 14, SIDCO Food Industrial Park, Chennai, Tamil Nadu - 600098",
+                company_state="Tamil Nadu",
+                company_state_code="33",
+                company_gstin="33AABCO1234F1Z5",
+                invoice_prefix="INV",
+                financial_year="2026-27",
+                production_variance_tolerance=Decimal("3.00"),
             )
-            print("  Created company GST configuration (Tamil Nadu)")
+        )
+        db.flush()
 
-        # === INITIAL FINISHED GOODS STOCK LEDGER (Benchmark: 238 packets Murukku 200 g) ===
-        if not db.query(StockMovement).first():
-            stock_seed = [
-                (products["MUR-200"].id, Decimal("238.0000"), "packet", "Benchmark finished goods stock (50 opening + 188 production)"),
-                (products["MIX-250"].id, Decimal("120.0000"), "packet", "Initial finished goods stock"),
-                (products["RIB-200"].id, Decimal("90.0000"), "packet", "Initial finished goods stock"),
-            ]
-            for pid, qty, unit, note in stock_seed:
-                db.add(
-                    StockMovement(
-                        id=str(uuid4()),
-                        item_type="FINISHED_GOOD",
-                        item_id=pid,
-                        movement_type="OPENING_STOCK",
-                        quantity=qty,
-                        unit=unit,
-                        source_type="SEED",
-                        notes=note,
-                    )
-                )
-            print("  Seeded finished goods stock movements (Murukku 200 g = 238 packets)")
-
+        _seed_phase3_opening_and_purchase(db)
         db.commit()
-        print("\nDatabase seeded successfully!")
-        print("\nTest Credentials:")
-        print("  Admin:      admin@o2a.com / password123")
-        print("  Salesman:   sales@o2a.com / password123")
-        print("  Production: production@o2a.com / password123")
-        print("  Accountant: accountant@o2a.com / password123")
-        print("  Owner:      owner@o2a.com / password123")
-        print("  Auditor:    auditor@o2a.com / password123")
+        print("\nDatabase seeded successfully (Phases 1, 2 & 3 benchmark ready)!")
     except Exception as exc:
         db.rollback()
         print(f"\nSeeding failed: {exc}")

@@ -7,8 +7,16 @@ from app.models.dispatch import Dispatch, DispatchItem
 from app.models.invoice import Invoice, InvoiceItem
 from app.models.packaging_material import PackagingMaterial
 from app.models.product import Product, ProductPrice
+from app.models.production import (
+    ProductionConsumption,
+    ProductionCost,
+    ProductionRun,
+    ProductionWastage,
+)
+from app.models.purchase import Purchase, PurchaseItem
 from app.models.raw_material import RawMaterial
 from app.models.sales_order import SalesOrder, SalesOrderItem
+from app.models.stock_balance import StockBalance
 from app.models.stock_movement import StockMovement
 from app.models.supplier import Supplier
 from app.models.user import Role, User, UserRole
@@ -29,10 +37,17 @@ __all__ = [
     "AuditLog",
     "CompanySettings",
     "StockMovement",
+    "StockBalance",
     "SalesOrder",
     "SalesOrderItem",
     "Invoice",
     "InvoiceItem",
     "Dispatch",
     "DispatchItem",
+    "Purchase",
+    "PurchaseItem",
+    "ProductionRun",
+    "ProductionConsumption",
+    "ProductionWastage",
+    "ProductionCost",
 ]

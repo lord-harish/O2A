@@ -25,6 +25,7 @@ export default function CompanySettingsPage() {
   const [companyGstin, setCompanyGstin] = useState('');
   const [invoicePrefix, setInvoicePrefix] = useState('INV');
   const [financialYear, setFinancialYear] = useState('2026-27');
+  const [varianceTolerance, setVarianceTolerance] = useState('3');
 
   useEffect(() => {
     if (data) {
@@ -35,6 +36,7 @@ export default function CompanySettingsPage() {
       setCompanyGstin(data.company_gstin ?? '');
       setInvoicePrefix(data.invoice_prefix);
       setFinancialYear(data.financial_year);
+      setVarianceTolerance(String(data.production_variance_tolerance ?? 3));
     }
   }, [data]);
 
@@ -48,6 +50,7 @@ export default function CompanySettingsPage() {
         company_gstin: companyGstin || null,
         invoice_prefix: invoicePrefix,
         financial_year: financialYear,
+        production_variance_tolerance: Number(varianceTolerance) || 3,
       }),
     onSuccess: () => {
       toast.success('Company GST settings updated');
@@ -125,6 +128,16 @@ export default function CompanySettingsPage() {
               required
               value={financialYear}
               onChange={(e) => setFinancialYear(e.target.value)}
+            />
+            <Input
+              label="Production Variance Tolerance (%) *"
+              type="number"
+              step="0.1"
+              min="0"
+              max="100"
+              required
+              value={varianceTolerance}
+              onChange={(e) => setVarianceTolerance(e.target.value)}
             />
           </div>
           <div className="pt-4 border-t border-slate-200 flex justify-end">

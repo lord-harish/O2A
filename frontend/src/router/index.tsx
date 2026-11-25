@@ -32,6 +32,13 @@ import InvoiceDetail from '@/pages/invoices/InvoiceDetail';
 import DispatchList from '@/pages/dispatches/DispatchList';
 import FinishedStockPage from '@/pages/stock/FinishedStockPage';
 import CompanySettingsPage from '@/pages/settings/CompanySettingsPage';
+import PurchaseList from '@/pages/purchases/PurchaseList';
+import PurchaseForm from '@/pages/purchases/PurchaseForm';
+import ProductionList from '@/pages/production/ProductionList';
+import ProductionForm from '@/pages/production/ProductionForm';
+import ProductionDetail from '@/pages/production/ProductionDetail';
+import InventoryLedgerPage from '@/pages/inventory/InventoryLedgerPage';
+import ProductionReportsPage from '@/pages/reports/ProductionReportsPage';
 
 function ProtectedRoute({ allowedRoles }: { allowedRoles?: string[] }) {
   const { loading, isAuthenticated, hasAnyRole } = useAuth();
@@ -80,6 +87,15 @@ export default function AppRouter() {
           {/* Finished Stock Ledger */}
           <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'PRODUCTION', 'OWNER', 'AUDITOR', 'ACCOUNTANT']} />}>
             <Route path="/stock" element={<FinishedStockPage />} />
+            <Route path="/inventory" element={<InventoryLedgerPage />} />
+            <Route path="/purchases" element={<PurchaseList />} />
+            <Route path="/production" element={<ProductionList />} />
+            <Route path="/production/:id" element={<ProductionDetail />} />
+            <Route path="/reports" element={<ProductionReportsPage />} />
+          </Route>
+          <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'PRODUCTION']} />}>
+            <Route path="/purchases/new" element={<PurchaseForm />} />
+            <Route path="/production/new" element={<ProductionForm />} />
           </Route>
 
           {/* Customers */}
