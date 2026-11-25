@@ -1,18 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Minus,
-  Package,
-  Plus,
-  ShoppingCart,
-  Users,
-} from 'lucide-react';
 import { customerService } from '@/services/customer.service';
 import { productService } from '@/services/product.service';
 import { orderService } from '@/services/sales.service';
@@ -22,8 +10,9 @@ import { formatCurrency, getApiErrorMessage } from '@/utils/format';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { ChevronDownIcon, ChevronLeftIcon } from '@/components/ui/Icons';
 import { SearchInput } from '@/components/ui/SearchInput';
+import { CardSkeleton } from '@/components/ui/Skeleton';
 
 export default function QuickOrderPage() {
   const navigate = useNavigate();
@@ -134,10 +123,10 @@ export default function QuickOrderPage() {
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="sm" onClick={() => navigate('/orders')}>
-            <ArrowLeft className="w-4 h-4" />
+            <ChevronLeftIcon className="w-4 h-4" />
           </Button>
           <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900">New Sales Order</h1>
+            <h1 className="text-xl font-semibold text-slate-900 tracking-tight">New Sales Order</h1>
             <p className="text-xs text-slate-500">
               {step === 1 && 'Step 1 of 3 · Select Customer'}
               {step === 2 && `Step 2 of 3 · Add Products (${selectedCustomer?.name})`}
@@ -156,16 +145,16 @@ export default function QuickOrderPage() {
         ].map((s) => (
           <div
             key={s.num}
-            className={`px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 border ${
+            className={`px-3 py-2 rounded-md text-xs font-semibold flex items-center gap-2 border ${
               step === s.num
-                ? 'bg-indigo-50 border-indigo-300 text-indigo-700'
+                ? 'bg-brand-50 border-brand-200 text-brand-700'
                 : step > s.num
                 ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
                 : 'bg-white border-slate-200 text-slate-400'
             }`}
           >
-            <span className="w-5 h-5 rounded-full bg-white/80 flex items-center justify-center text-[11px] border border-current">
-              {step > s.num ? <Check className="w-3 h-3" /> : s.num}
+            <span className="w-5 h-5 rounded bg-white/80 flex items-center justify-center text-[11px] border border-current font-mono">
+              {s.num}
             </span>
             <span>{s.label}</span>
           </div>
@@ -183,7 +172,12 @@ export default function QuickOrderPage() {
           />
 
           {loadingCustomers ? (
-            <LoadingSpinner message="Loading active customers..." />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <CardSkeleton />
+              <CardSkeleton />
+              <CardSkeleton />
+              <CardSkeleton />
+            </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {customers.map((c) => {
@@ -197,10 +191,10 @@ export default function QuickOrderPage() {
                       setDraftOrder(null);
                       setStep(2);
                     }}
-                    className={`text-left p-4 rounded-xl border transition-all min-h-[88px] flex flex-col justify-between ${
+                    className={`text-left p-4 rounded-md border transition-colors min-h-[88px] flex flex-col justify-between ${
                       isSelected
-                        ? 'bg-indigo-50 border-indigo-500 ring-2 ring-indigo-200'
-                        : 'bg-white border-slate-200 hover:border-indigo-300 hover:shadow-xs'
+                        ? 'bg-brand-50 border-brand-500 ring-1 ring-brand-200'
+                        : 'bg-white border-slate-300/80 hover:border-brand-300'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2 w-full">
@@ -222,8 +216,7 @@ export default function QuickOrderPage() {
                 );
               })}
               {customers.length === 0 && (
-                <div className="col-span-full p-8 text-center text-sm text-slate-500 bg-white rounded-xl border border-slate-200">
-                  <Users className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                <div className="col-span-full p-8 text-center text-sm text-slate-500 bg-white rounded-md border border-slate-300/80">
                   No active customers match your search.
                 </div>
               )}
@@ -235,16 +228,16 @@ export default function QuickOrderPage() {
       {/* STEP 2: MOBILE-FIRST PRODUCT SELECTION */}
       {step === 2 && (
         <div className="space-y-3">
-          <div className="flex items-center justify-between bg-white px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
+          <div className="flex items-center justify-between bg-white px-4 py-2.5 rounded-md border border-slate-300/80 text-sm">
             <div>
               <span className="text-slate-500">Customer: </span>
               <span className="font-semibold text-slate-900">{selectedCustomer?.name}</span>
-              <span className="text-xs text-slate-500 ml-2">({selectedCustomer?.state || '—'})</span>
+              <span className="text-xs text-slate-500 ml-2">({selectedCustomer?.state || '-'})</span>
             </div>
             <button
               type="button"
               onClick={() => setStep(1)}
-              className="text-xs font-medium text-indigo-600 hover:underline"
+              className="text-xs font-medium text-brand-600 hover:underline"
             >
               Change
             </button>
@@ -258,7 +251,11 @@ export default function QuickOrderPage() {
           />
 
           {loadingProducts ? (
-            <LoadingSpinner message="Loading products..." />
+            <div className="space-y-3">
+              <CardSkeleton />
+              <CardSkeleton />
+              <CardSkeleton />
+            </div>
           ) : (
             <div className="space-y-3">
               {products.map((p: Product) => {
@@ -266,8 +263,8 @@ export default function QuickOrderPage() {
                 return (
                   <div
                     key={p.id}
-                    className={`bg-white rounded-xl border p-4 transition-all ${
-                      qty > 0 ? 'border-indigo-400 ring-1 ring-indigo-200' : 'border-slate-200'
+                    className={`bg-white rounded-md border p-4 transition-colors ${
+                      qty > 0 ? 'border-brand-400 ring-1 ring-brand-200' : 'border-slate-300/80'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
@@ -275,7 +272,7 @@ export default function QuickOrderPage() {
                         <div className="text-base font-semibold text-slate-900">
                           {p.name} {p.pack_size ? `(${p.pack_size})` : ''}
                         </div>
-                        <div className="text-xs text-slate-500 mt-0.5">
+                        <div className="text-xs text-slate-500 mt-0.5 tabular-nums">
                           <span className="font-mono">{p.product_code}</span>
                           {' · '}
                           <span className="font-semibold text-slate-800">
@@ -290,10 +287,10 @@ export default function QuickOrderPage() {
                         <button
                           type="button"
                           onClick={() => setQty(p.id, qty - 1)}
-                          className="w-11 h-11 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 flex items-center justify-center text-slate-700"
+                          className="w-11 h-11 rounded-md border border-slate-300 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 flex items-center justify-center text-slate-700 font-semibold text-base"
                           aria-label={`Decrease ${p.name}`}
                         >
-                          <Minus className="w-4 h-4" />
+                          -
                         </button>
                         <input
                           type="number"
@@ -301,27 +298,27 @@ export default function QuickOrderPage() {
                           value={qty === 0 ? '' : qty}
                           placeholder="0"
                           onChange={(e) => setQty(p.id, Number(e.target.value) || 0)}
-                          className="w-16 h-11 text-center font-semibold text-base rounded-xl border border-slate-300 focus:border-indigo-500 focus:outline-none"
+                          className="w-16 h-11 text-center font-semibold text-base rounded-md border border-slate-300 focus:border-brand-500 focus:outline-none tabular-nums"
                         />
                         <button
                           type="button"
                           onClick={() => setQty(p.id, qty + 1)}
-                          className="w-11 h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white flex items-center justify-center"
+                          className="w-11 h-11 rounded-md bg-brand-600 hover:bg-brand-700 text-white flex items-center justify-center font-semibold text-base"
                           aria-label={`Increase ${p.name}`}
                         >
-                          <Plus className="w-4 h-4" />
+                          +
                         </button>
                       </div>
                     </div>
 
                     {/* Fast preset chips for under-1-minute order entry */}
-                    <div className="mt-3 flex flex-wrap gap-1.5">
+                    <div className="mt-3 flex flex-wrap gap-1.5 tabular-nums">
                       {[10, 25, 50, 100, 150].map((preset) => (
                         <button
                           key={preset}
                           type="button"
                           onClick={() => setQty(p.id, qty + preset)}
-                          className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700"
+                          className="px-2.5 py-1 rounded text-xs font-medium bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700"
                         >
                           +{preset}
                         </button>
@@ -330,7 +327,7 @@ export default function QuickOrderPage() {
                         <button
                           type="button"
                           onClick={() => setQty(p.id, 0)}
-                          className="px-2.5 py-1 rounded-lg text-xs font-medium text-red-600 hover:bg-red-50 ml-auto"
+                          className="px-2.5 py-1 rounded text-xs font-medium text-red-600 hover:bg-red-50 ml-auto"
                         >
                           Clear
                         </button>
@@ -340,8 +337,7 @@ export default function QuickOrderPage() {
                 );
               })}
               {products.length === 0 && (
-                <div className="p-8 text-center text-sm text-slate-500 bg-white rounded-xl border border-slate-200">
-                  <Package className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                <div className="p-8 text-center text-sm text-slate-500 bg-white rounded-md border border-slate-300/80">
                   No active products found.
                 </div>
               )}
@@ -350,13 +346,10 @@ export default function QuickOrderPage() {
 
           {/* Sticky Mobile Action Bar */}
           <div className="fixed bottom-16 lg:bottom-4 inset-x-4 max-w-3xl mx-auto z-20">
-            <div className="bg-slate-900 text-white rounded-2xl shadow-xl px-4 py-3 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <ShoppingCart className="w-5 h-5 text-indigo-300" />
-                <div>
-                  <div className="text-xs text-slate-300">{selectedItems.length} product(s)</div>
-                  <div className="text-sm font-semibold">{totalUnits} total units</div>
-                </div>
+            <div className="bg-slate-900 text-white rounded-md border border-slate-700 px-4 py-3 flex items-center justify-between gap-3 tabular-nums">
+              <div>
+                <div className="text-xs text-slate-300">{selectedItems.length} product(s) selected</div>
+                <div className="text-sm font-semibold">{totalUnits} total units</div>
               </div>
               <Button
                 disabled={selectedItems.length === 0}
@@ -364,7 +357,6 @@ export default function QuickOrderPage() {
                 onClick={() => prepareReviewMutation.mutate()}
               >
                 Review Order
-                <ArrowRight className="w-4 h-4" />
               </Button>
             </div>
           </div>
@@ -417,14 +409,10 @@ export default function QuickOrderPage() {
                   className="w-full flex items-center justify-between text-xs font-medium text-slate-600 hover:text-slate-900"
                 >
                   <span>GST Tax Breakdown (Server Calculated)</span>
-                  {showTaxDetails ? (
-                    <ChevronUp className="w-4 h-4" />
-                  ) : (
-                    <ChevronDown className="w-4 h-4" />
-                  )}
+                  <ChevronDownIcon className={`w-4 h-4 transition-transform ${showTaxDetails ? 'rotate-180' : ''}`} />
                 </button>
                 {showTaxDetails && (
-                  <div className="bg-slate-50 rounded-lg p-3 space-y-1 text-xs text-slate-600">
+                  <div className="bg-slate-50 rounded-md p-3 space-y-1 text-xs text-slate-600 tabular-nums border border-slate-200">
                     <div className="flex justify-between">
                       <span>Taxable Value</span>
                       <span>{formatCurrency(draftOrder.taxable_value)}</span>
@@ -450,9 +438,9 @@ export default function QuickOrderPage() {
                   </div>
                 )}
 
-                <div className="flex items-center justify-between pt-2">
-                  <span className="text-base font-bold text-slate-900">Grand Total</span>
-                  <span className="text-2xl font-bold text-indigo-600">
+                <div className="flex items-center justify-between pt-2 tabular-nums">
+                  <span className="text-base font-semibold text-slate-900">Grand Total</span>
+                  <span className="text-2xl font-semibold text-brand-600">
                     {formatCurrency(draftOrder.grand_total)}
                   </span>
                 </div>
@@ -467,13 +455,13 @@ export default function QuickOrderPage() {
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Delivery instructions or notes..."
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
                 />
               </div>
 
               <div className="flex flex-col sm:flex-row gap-2 pt-2">
                 <Button variant="secondary" onClick={() => setStep(2)} className="sm:flex-1">
-                  <ArrowLeft className="w-4 h-4" />
+                  <ChevronLeftIcon className="w-4 h-4" />
                   Edit Products
                 </Button>
                 <Button

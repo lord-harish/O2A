@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CreditCard, Plus } from 'lucide-react';
 import { paymentService } from '@/services/finance.service';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -9,6 +8,7 @@ import type { Payment } from '@/types';
 import { formatCurrency, formatDate, getApiErrorMessage } from '@/utils/format';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { ErrorAlert } from '@/components/ui/ErrorAlert';
 import { Select } from '@/components/ui/Select';
 import { Table, type TableColumn } from '@/components/ui/Table';
 
@@ -22,7 +22,7 @@ export default function PaymentList() {
   const [statusFilter, setStatusFilter] = useState('');
   const [unallocatedOnly, setUnallocatedOnly] = useState(false);
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['payments', statusFilter, unallocatedOnly],
     queryFn: () =>
       paymentService.getAll({
@@ -47,27 +47,29 @@ export default function PaymentList() {
       key: 'payment_number',
       header: 'Payment #',
       render: (p) => (
-        <Link to={`/payments/${p.id}`} className="font-semibold text-indigo-600 hover:underline">
+        <Link to={`/payments/${p.id}`} className="font-mono font-semibold text-brand-600 hover:underline">
           {p.payment_number}
         </Link>
       ),
     },
     { key: 'payment_date', header: 'Date', render: (p) => formatDate(p.payment_date) },
-    { key: 'customer_name', header: 'Customer', render: (p) => p.customer_name || '—' },
+    { key: 'customer_name', header: 'Customer', render: (p) => p.customer_name || '-' },
     { key: 'payment_method', header: 'Method', render: (p) => <Badge variant="info">{p.payment_method}</Badge> },
-    { key: 'reference_number', header: 'Ref #', render: (p) => p.reference_number || '—' },
+    { key: 'reference_number', header: 'Ref #', render: (p) => <span className="font-mono text-xs">{p.reference_number || '-'}</span> },
     {
       key: 'amount',
       header: 'Amount',
+      className: 'text-right',
       render: (p) => <span className="font-semibold text-slate-900">{formatCurrency(p.amount)}</span>,
     },
-    { key: 'allocated_amount', header: 'Allocated', render: (p) => formatCurrency(p.allocated_amount) },
+    { key: 'allocated_amount', header: 'Allocated', className: 'text-right', render: (p) => formatCurrency(p.allocated_amount) },
     {
       key: 'unallocated_amount',
       header: 'Unallocated',
+      className: 'text-right',
       render: (p) =>
         p.unallocated_amount > 0 ? (
-          <span className="font-semibold text-amber-600">{formatCurrency(p.unallocated_amount)}</span>
+          <span className="font-semibold text-amber-800">{formatCurrency(p.unallocated_amount)}</span>
         ) : (
           formatCurrency(0)
         ),
@@ -107,30 +109,26 @@ export default function PaymentList() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <CreditCard className="w-6 h-6 text-indigo-600" />
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">Payments & Receipts</h1>
-            <p className="text-xs text-slate-500">
-              Customer receipts, multi-invoice allocations, and unallocated credits
-            </p>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-300/80">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">Payments and Receipts</h1>
+          <p className="text-xs text-slate-600 mt-0.5">
+            Customer collections, multi-invoice allocations, and unallocated advances
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="secondary" onClick={() => navigate('/receivables')}>
-            Receivables & Ageing
+            Receivables and Ageing
           </Button>
           {isAdmin && (
             <Button onClick={() => navigate('/payments/new')}>
-              <Plus className="w-4 h-4" />
-              Record Payment
+              + Record Payment
             </Button>
           )}
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-4">
         <div className="w-48">
           <Select
             value={statusFilter}
@@ -148,22 +146,24 @@ export default function PaymentList() {
             type="checkbox"
             checked={unallocatedOnly}
             onChange={(e) => setUnallocatedOnly(e.target.checked)}
-            className="rounded border-slate-300 text-indigo-600"
+            className="rounded border-slate-300 text-brand-600"
           />
           Unallocated Payments Only
         </label>
       </div>
 
       {error ? (
-        <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-          {getApiErrorMessage(error, 'Failed to load payments')}
-        </div>
+        <ErrorAlert
+          title="Unable to load payments"
+          message={getApiErrorMessage(error, 'Failed to fetch payments')}
+          onRetry={() => void refetch()}
+        />
       ) : (
         <Table
           columns={columns}
           data={data?.items ?? []}
           loading={isLoading}
-          emptyMessage="No payments recorded yet."
+          emptyMessage="No customer payments recorded yet."
         />
       )}
     </div>

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { supplierService } from '@/services/supplier.service';
 import { rawMaterialService } from '@/services/rawMaterial.service';
 import { packagingMaterialService } from '@/services/packagingMaterial.service';
@@ -11,6 +10,7 @@ import { VALID_UNITS } from '@/utils/validation';
 import { getApiErrorMessage } from '@/utils/format';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { ChevronLeftIcon } from '@/components/ui/Icons';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 
@@ -99,10 +99,10 @@ export default function PurchaseForm() {
     <div className="space-y-5 max-w-4xl">
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="sm" onClick={() => navigate('/purchases')}>
-          <ArrowLeft className="w-4 h-4" />
+          <ChevronLeftIcon className="w-4 h-4" />
           Back
         </Button>
-        <h1 className="text-2xl font-bold text-slate-900">New Material Purchase</h1>
+        <h1 className="text-xl font-semibold text-slate-900 tracking-tight">New Material Purchase</h1>
       </div>
 
       <form
@@ -122,7 +122,7 @@ export default function PurchaseForm() {
               onChange={(e) => setSupplierId(e.target.value)}
               options={suppliers.map((s) => ({
                 value: s.id,
-                label: `${s.supplier_code} — ${s.name}`,
+                label: `${s.supplier_code} - ${s.name}`,
               }))}
             />
             <Input
@@ -137,7 +137,7 @@ export default function PurchaseForm() {
               type="checkbox"
               checked={postNow}
               onChange={(e) => setPostNow(e.target.checked)}
-              className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              className="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
             />
             Post receipt immediately (adds stock & updates Weighted Average Cost)
           </label>
@@ -165,7 +165,6 @@ export default function PurchaseForm() {
                 ])
               }
             >
-              <Plus className="w-4 h-4" />
               Add Item
             </Button>
           }
@@ -174,13 +173,13 @@ export default function PurchaseForm() {
             {lines.map((line, idx) => {
               const opts =
                 line.material_type === 'RAW_MATERIAL'
-                  ? rawMaterials.map((m) => ({ value: m.id, label: `${m.material_code} — ${m.name}` }))
-                  : pkgMaterials.map((m) => ({ value: m.id, label: `${m.material_code} — ${m.name}` }));
+                  ? rawMaterials.map((m) => ({ value: m.id, label: `${m.material_code} - ${m.name}` }))
+                  : pkgMaterials.map((m) => ({ value: m.id, label: `${m.material_code} - ${m.name}` }));
 
               return (
                 <div
                   key={idx}
-                  className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end p-3 rounded-lg bg-slate-50 border border-slate-200"
+                  className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end p-3 rounded-md bg-slate-50 border border-slate-200"
                 >
                   <div className="sm:col-span-2">
                     <Select
@@ -247,8 +246,9 @@ export default function PurchaseForm() {
                       size="sm"
                       disabled={lines.length <= 1}
                       onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}
+                      className="text-red-600"
                     >
-                      <Trash2 className="w-4 h-4 text-red-500" />
+                      Remove
                     </Button>
                   </div>
                 </div>

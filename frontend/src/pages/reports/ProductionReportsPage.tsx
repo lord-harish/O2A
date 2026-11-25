@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { BarChart3, Download, FileArchive } from 'lucide-react';
 import { reportService } from '@/services/production.service';
 import { financeReportService } from '@/services/finance.service';
 import { useAuth } from '@/contexts/AuthContext';
@@ -9,8 +8,9 @@ import { formatCurrency } from '@/utils/format';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { DownloadIcon } from '@/components/ui/Icons';
 import { Input } from '@/components/ui/Input';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { ReportSkeleton } from '@/components/ui/Skeleton';
 
 type ReportTab =
   | 'sales'
@@ -105,7 +105,7 @@ export default function ProductionReportsPage() {
     { id: 'stock', label: 'Stock Summary' },
     { id: 'production', label: 'Production' },
     { id: 'variance', label: 'Variance' },
-    { id: 'cost', label: 'Costing & Margin' },
+    { id: 'cost', label: 'Costing and Margin' },
     { id: 'payments', label: 'Payments', financeOnly: true },
   ].filter((t) => !t.financeOnly || canFinanceReports) as { id: ReportTab; label: string }[];
 
@@ -121,48 +121,47 @@ export default function ProductionReportsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <BarChart3 className="w-6 h-6 text-indigo-600" />
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">Business & Audit Reports</h1>
-            <p className="text-xs text-slate-500">
-              Single-source-of-truth Sales, GST, Purchases, Production, Costing, Stock & Collections
-            </p>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-300/80">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">Operational and Audit Reports</h1>
+          <p className="text-xs text-slate-600 mt-0.5">
+            Single-source Sales, GST, Purchases, Stock, Production, Costing, and Collections reports
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="secondary" onClick={() => handleExport('csv')}>
-            <Download className="w-3.5 h-3.5" /> CSV
+          <Button size="sm" variant="secondary" onClick={() => void handleExport('csv')}>
+            <DownloadIcon className="w-3.5 h-3.5" /> CSV
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => handleExport('xlsx')}>
-            <Download className="w-3.5 h-3.5" /> Excel (.xlsx)
+          <Button size="sm" variant="secondary" onClick={() => void handleExport('xlsx')}>
+            <DownloadIcon className="w-3.5 h-3.5" /> Excel (.xlsx)
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => handleExport('pdf')}>
-            <Download className="w-3.5 h-3.5" /> PDF
+          <Button size="sm" variant="secondary" onClick={() => void handleExport('pdf')}>
+            <DownloadIcon className="w-3.5 h-3.5" /> PDF
           </Button>
           {canFinanceReports && (
             <Button
               size="sm"
               onClick={() => {
                 const now = new Date();
-                financeReportService.downloadAuditPackageZip(now.getFullYear(), now.getMonth() + 1);
+                void financeReportService.downloadAuditPackageZip(now.getFullYear(), now.getMonth() + 1);
               }}
             >
-              <FileArchive className="w-3.5 h-3.5" /> Monthly ZIP
+              <DownloadIcon className="w-3.5 h-3.5" /> Monthly ZIP
             </Button>
           )}
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
+      <div className="flex flex-wrap gap-1.5 border-b border-slate-300/80 pb-2">
         {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`px-3 py-1.5 rounded-lg text-sm font-medium ${
-              tab === t.id ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+            className={`px-3 py-1.5 rounded text-xs font-semibold uppercase tracking-wide ${
+              tab === t.id
+                ? 'bg-brand-600 text-white'
+                : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-50'
             }`}
           >
             {t.label}
@@ -184,7 +183,7 @@ export default function ProductionReportsPage() {
                 type="checkbox"
                 checked={flaggedOnly}
                 onChange={(e) => setFlaggedOnly(e.target.checked)}
-                className="rounded border-slate-300 text-indigo-600"
+                className="rounded border-slate-300 text-brand-600"
               />
               Flagged Variances Only
             </label>
@@ -193,44 +192,44 @@ export default function ProductionReportsPage() {
       </Card>
 
       {isLoading ? (
-        <LoadingSpinner message="Generating report..." />
+        <ReportSkeleton />
       ) : (
-        <Card>
+        <Card noPadding>
           {tab === 'sales' && salesQ.data && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm bg-slate-50 p-3 rounded-lg">
+            <div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-slate-50 p-4 border-b border-slate-200 tabular-nums">
                 <div>Lines: <strong>{salesQ.data.summary.line_count}</strong></div>
                 <div>Taxable: <strong>{formatCurrency(salesQ.data.summary.taxable_value)}</strong></div>
                 <div>GST: <strong>{formatCurrency(salesQ.data.summary.total_gst)}</strong></div>
                 <div>Gross Total: <strong>{formatCurrency(salesQ.data.summary.gross_total)}</strong></div>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <thead className="text-xs uppercase text-slate-500 bg-slate-50 border-b">
+                <table className="w-full text-sm text-left tabular-nums">
+                  <thead className="text-[11px] uppercase text-slate-600 bg-slate-100 border-b border-slate-200">
                     <tr>
-                      <th className="px-3 py-2">Invoice</th>
-                      <th className="px-3 py-2">Date</th>
-                      <th className="px-3 py-2">Customer</th>
-                      <th className="px-3 py-2">Product</th>
-                      <th className="px-3 py-2 text-right">Qty</th>
-                      <th className="px-3 py-2 text-right">Taxable</th>
-                      <th className="px-3 py-2 text-right">GST</th>
-                      <th className="px-3 py-2 text-right">Total</th>
-                      <th className="px-3 py-2">Pay Status</th>
+                      <th className="px-4 py-2.5">Invoice</th>
+                      <th className="px-4 py-2.5">Date</th>
+                      <th className="px-4 py-2.5">Customer</th>
+                      <th className="px-4 py-2.5">Product</th>
+                      <th className="px-4 py-2.5 text-right">Qty</th>
+                      <th className="px-4 py-2.5 text-right">Taxable</th>
+                      <th className="px-4 py-2.5 text-right">GST</th>
+                      <th className="px-4 py-2.5 text-right">Total</th>
+                      <th className="px-4 py-2.5">Pay Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-200">
                     {salesQ.data.items.map((r: Record<string, unknown>, i: number) => (
                       <tr key={i}>
-                        <td className="px-3 py-2 font-medium text-indigo-600">{String(r.invoice_number)}</td>
-                        <td className="px-3 py-2">{String(r.invoice_date)}</td>
-                        <td className="px-3 py-2">{String(r.customer_name)}</td>
-                        <td className="px-3 py-2">{String(r.product_name)}</td>
-                        <td className="px-3 py-2 text-right">{Number(r.quantity)}</td>
-                        <td className="px-3 py-2 text-right">{formatCurrency(Number(r.taxable_value))}</td>
-                        <td className="px-3 py-2 text-right">{formatCurrency(Number(r.cgst) + Number(r.sgst) + Number(r.igst))}</td>
-                        <td className="px-3 py-2 text-right font-semibold">{formatCurrency(Number(r.total))}</td>
-                        <td className="px-3 py-2"><Badge variant="info">{String(r.payment_status)}</Badge></td>
+                        <td className="px-4 py-2.5 font-mono font-medium text-brand-600">{String(r.invoice_number)}</td>
+                        <td className="px-4 py-2.5">{String(r.invoice_date)}</td>
+                        <td className="px-4 py-2.5">{String(r.customer_name)}</td>
+                        <td className="px-4 py-2.5">{String(r.product_name)}</td>
+                        <td className="px-4 py-2.5 text-right">{Number(r.quantity)}</td>
+                        <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.taxable_value))}</td>
+                        <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.cgst) + Number(r.sgst) + Number(r.igst))}</td>
+                        <td className="px-4 py-2.5 text-right font-semibold">{formatCurrency(Number(r.total))}</td>
+                        <td className="px-4 py-2.5"><Badge variant="info">{String(r.payment_status)}</Badge></td>
                       </tr>
                     ))}
                   </tbody>
@@ -240,11 +239,11 @@ export default function ProductionReportsPage() {
           )}
 
           {tab === 'gst' && gstQ.data && (
-            <div className="space-y-4">
-              <div className="p-3 rounded-lg bg-indigo-50 border border-indigo-200 text-xs text-indigo-800">
+            <div>
+              <div className="px-4 py-2.5 bg-slate-100 border-b border-slate-200 text-xs font-medium text-slate-700">
                 {gstQ.data.disclaimer}
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-sm bg-slate-50 p-3 rounded-lg">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs bg-slate-50 p-4 border-b border-slate-200 tabular-nums">
                 <div>Invoices: <strong>{gstQ.data.summary.invoice_count}</strong></div>
                 <div>Taxable: <strong>{formatCurrency(gstQ.data.summary.taxable_sales)}</strong></div>
                 <div>CGST: <strong>{formatCurrency(gstQ.data.summary.cgst)}</strong></div>
@@ -252,34 +251,34 @@ export default function ProductionReportsPage() {
                 <div>IGST: <strong>{formatCurrency(gstQ.data.summary.igst)}</strong></div>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <thead className="text-xs uppercase text-slate-500 bg-slate-50 border-b">
+                <table className="w-full text-sm text-left tabular-nums">
+                  <thead className="text-[11px] uppercase text-slate-600 bg-slate-100 border-b border-slate-200">
                     <tr>
-                      <th className="px-3 py-2">Invoice</th>
-                      <th className="px-3 py-2">Customer</th>
-                      <th className="px-3 py-2">GSTIN</th>
-                      <th className="px-3 py-2">Type</th>
-                      <th className="px-3 py-2">Place of Supply</th>
-                      <th className="px-3 py-2 text-right">Taxable</th>
-                      <th className="px-3 py-2 text-right">CGST</th>
-                      <th className="px-3 py-2 text-right">SGST</th>
-                      <th className="px-3 py-2 text-right">IGST</th>
-                      <th className="px-3 py-2 text-right">Total</th>
+                      <th className="px-4 py-2.5">Invoice</th>
+                      <th className="px-4 py-2.5">Customer</th>
+                      <th className="px-4 py-2.5">GSTIN</th>
+                      <th className="px-4 py-2.5">Type</th>
+                      <th className="px-4 py-2.5">Place of Supply</th>
+                      <th className="px-4 py-2.5 text-right">Taxable</th>
+                      <th className="px-4 py-2.5 text-right">CGST</th>
+                      <th className="px-4 py-2.5 text-right">SGST</th>
+                      <th className="px-4 py-2.5 text-right">IGST</th>
+                      <th className="px-4 py-2.5 text-right">Total</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-200">
                     {gstQ.data.items.map((r: Record<string, unknown>, i: number) => (
                       <tr key={i}>
-                        <td className="px-3 py-2 font-medium">{String(r.invoice_number)}</td>
-                        <td className="px-3 py-2">{String(r.customer_name)}</td>
-                        <td className="px-3 py-2 text-xs font-mono">{String(r.customer_gstin)}</td>
-                        <td className="px-3 py-2">{String(r.classification)}</td>
-                        <td className="px-3 py-2">{String(r.place_of_supply)}</td>
-                        <td className="px-3 py-2 text-right">{formatCurrency(Number(r.taxable_value))}</td>
-                        <td className="px-3 py-2 text-right">{formatCurrency(Number(r.cgst))}</td>
-                        <td className="px-3 py-2 text-right">{formatCurrency(Number(r.sgst))}</td>
-                        <td className="px-3 py-2 text-right">{formatCurrency(Number(r.igst))}</td>
-                        <td className="px-3 py-2 text-right font-semibold">{formatCurrency(Number(r.invoice_total))}</td>
+                        <td className="px-4 py-2.5 font-mono font-medium">{String(r.invoice_number)}</td>
+                        <td className="px-4 py-2.5">{String(r.customer_name)}</td>
+                        <td className="px-4 py-2.5 text-xs font-mono">{String(r.customer_gstin)}</td>
+                        <td className="px-4 py-2.5">{String(r.classification)}</td>
+                        <td className="px-4 py-2.5">{String(r.place_of_supply)}</td>
+                        <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.taxable_value))}</td>
+                        <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.cgst))}</td>
+                        <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.sgst))}</td>
+                        <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.igst))}</td>
+                        <td className="px-4 py-2.5 text-right font-semibold">{formatCurrency(Number(r.invoice_total))}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -289,36 +288,36 @@ export default function ProductionReportsPage() {
           )}
 
           {tab === 'purchases' && purQ.data && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm bg-slate-50 p-3 rounded-lg">
+            <div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-slate-50 p-4 border-b border-slate-200 tabular-nums">
                 <div>Purchases: <strong>{purQ.data.summary.total_purchases}</strong></div>
                 <div>Taxable: <strong>{formatCurrency(purQ.data.summary.taxable_purchases)}</strong></div>
                 <div>Input Tax: <strong>{formatCurrency(purQ.data.summary.input_tax)}</strong></div>
                 <div>Total Value: <strong>{formatCurrency(purQ.data.summary.total_purchase_value)}</strong></div>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <thead className="text-xs uppercase text-slate-500 bg-slate-50 border-b">
+                <table className="w-full text-sm text-left tabular-nums">
+                  <thead className="text-[11px] uppercase text-slate-600 bg-slate-100 border-b border-slate-200">
                     <tr>
-                      <th className="px-3 py-2">Purchase #</th>
-                      <th className="px-3 py-2">Date</th>
-                      <th className="px-3 py-2">Supplier</th>
-                      <th className="px-3 py-2">Material</th>
-                      <th className="px-3 py-2 text-right">Qty</th>
-                      <th className="px-3 py-2 text-right">Rate</th>
-                      <th className="px-3 py-2 text-right">Total</th>
+                      <th className="px-4 py-2.5">Purchase #</th>
+                      <th className="px-4 py-2.5">Date</th>
+                      <th className="px-4 py-2.5">Supplier</th>
+                      <th className="px-4 py-2.5">Material</th>
+                      <th className="px-4 py-2.5 text-right">Qty</th>
+                      <th className="px-4 py-2.5 text-right">Rate</th>
+                      <th className="px-4 py-2.5 text-right">Total</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-200">
                     {purQ.data.items.map((r: Record<string, unknown>, i: number) => (
                       <tr key={i}>
-                        <td className="px-3 py-2 font-medium">{String(r.purchase_number)}</td>
-                        <td className="px-3 py-2">{String(r.date)}</td>
-                        <td className="px-3 py-2">{String(r.supplier_name)}</td>
-                        <td className="px-3 py-2">{String(r.material_name)}</td>
-                        <td className="px-3 py-2 text-right">{Number(r.quantity)} {String(r.unit)}</td>
-                        <td className="px-3 py-2 text-right">{formatCurrency(Number(r.rate))}</td>
-                        <td className="px-3 py-2 text-right font-semibold">{formatCurrency(Number(r.total))}</td>
+                        <td className="px-4 py-2.5 font-mono font-medium">{String(r.purchase_number)}</td>
+                        <td className="px-4 py-2.5">{String(r.date)}</td>
+                        <td className="px-4 py-2.5">{String(r.supplier_name)}</td>
+                        <td className="px-4 py-2.5">{String(r.material_name)}</td>
+                        <td className="px-4 py-2.5 text-right">{Number(r.quantity)} {String(r.unit)}</td>
+                        <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.rate))}</td>
+                        <td className="px-4 py-2.5 text-right font-semibold">{formatCurrency(Number(r.total))}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -329,30 +328,30 @@ export default function ProductionReportsPage() {
 
           {tab === 'stock' && stkQ.data && (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="text-xs uppercase text-slate-500 bg-slate-50 border-b">
+              <table className="w-full text-sm text-left tabular-nums">
+                <thead className="text-[11px] uppercase text-slate-600 bg-slate-100 border-b border-slate-200">
                   <tr>
-                    <th className="px-3 py-2">Item</th>
-                    <th className="px-3 py-2">Type</th>
-                    <th className="px-3 py-2 text-right">Opening</th>
-                    <th className="px-3 py-2 text-right">Receipts</th>
-                    <th className="px-3 py-2 text-right">Prod Issues</th>
-                    <th className="px-3 py-2 text-right">Wastage</th>
-                    <th className="px-3 py-2 text-right">Sales</th>
-                    <th className="px-3 py-2 text-right">Closing</th>
+                    <th className="px-4 py-2.5">Item</th>
+                    <th className="px-4 py-2.5">Type</th>
+                    <th className="px-4 py-2.5 text-right">Opening</th>
+                    <th className="px-4 py-2.5 text-right">Receipts</th>
+                    <th className="px-4 py-2.5 text-right">Prod Issues</th>
+                    <th className="px-4 py-2.5 text-right">Wastage</th>
+                    <th className="px-4 py-2.5 text-right">Sales</th>
+                    <th className="px-4 py-2.5 text-right">Closing</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-200">
                   {stkQ.data.map((r) => (
                     <tr key={r.item_id}>
-                      <td className="px-3 py-2 font-medium">{r.item_name} ({r.unit})</td>
-                      <td className="px-3 py-2 text-xs">{r.item_type}</td>
-                      <td className="px-3 py-2 text-right">{r.opening}</td>
-                      <td className="px-3 py-2 text-right">{r.receipts}</td>
-                      <td className="px-3 py-2 text-right">{r.production_issues}</td>
-                      <td className="px-3 py-2 text-right">{r.wastage}</td>
-                      <td className="px-3 py-2 text-right">{r.sales}</td>
-                      <td className="px-3 py-2 text-right font-bold">{r.closing}</td>
+                      <td className="px-4 py-2.5 font-medium">{r.item_name} ({r.unit})</td>
+                      <td className="px-4 py-2.5 text-xs">{r.item_type}</td>
+                      <td className="px-4 py-2.5 text-right">{r.opening}</td>
+                      <td className="px-4 py-2.5 text-right">{r.receipts}</td>
+                      <td className="px-4 py-2.5 text-right">{r.production_issues}</td>
+                      <td className="px-4 py-2.5 text-right">{r.wastage}</td>
+                      <td className="px-4 py-2.5 text-right">{r.sales}</td>
+                      <td className="px-4 py-2.5 text-right font-bold">{r.closing}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -362,30 +361,30 @@ export default function ProductionReportsPage() {
 
           {tab === 'production' && prodQ.data && (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="text-xs uppercase text-slate-500 bg-slate-50 border-b">
+              <table className="w-full text-sm text-left tabular-nums">
+                <thead className="text-[11px] uppercase text-slate-600 bg-slate-100 border-b border-slate-200">
                   <tr>
-                    <th className="px-3 py-2">Production #</th>
-                    <th className="px-3 py-2">Date</th>
-                    <th className="px-3 py-2">Product</th>
-                    <th className="px-3 py-2 text-right">Expected</th>
-                    <th className="px-3 py-2 text-right">Good Output</th>
-                    <th className="px-3 py-2 text-right">Yield %</th>
-                    <th className="px-3 py-2 text-right">Total Cost</th>
-                    <th className="px-3 py-2 text-right">Cost / Pkt</th>
+                    <th className="px-4 py-2.5">Production #</th>
+                    <th className="px-4 py-2.5">Date</th>
+                    <th className="px-4 py-2.5">Product</th>
+                    <th className="px-4 py-2.5 text-right">Expected</th>
+                    <th className="px-4 py-2.5 text-right">Good Output</th>
+                    <th className="px-4 py-2.5 text-right">Yield %</th>
+                    <th className="px-4 py-2.5 text-right">Total Cost</th>
+                    <th className="px-4 py-2.5 text-right">Cost / Pkt</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-200">
                   {prodQ.data.map((r: Record<string, unknown>, i: number) => (
                     <tr key={i}>
-                      <td className="px-3 py-2 font-medium">{String(r.production_number)}</td>
-                      <td className="px-3 py-2">{String(r.date)}</td>
-                      <td className="px-3 py-2">{String(r.product_name)}</td>
-                      <td className="px-3 py-2 text-right">{Number(r.expected_output)}</td>
-                      <td className="px-3 py-2 text-right">{Number(r.actual_output)}</td>
-                      <td className="px-3 py-2 text-right">{Number(r.yield_percentage)}%</td>
-                      <td className="px-3 py-2 text-right">{formatCurrency(Number(r.total_cost))}</td>
-                      <td className="px-3 py-2 text-right font-semibold">{formatCurrency(Number(r.cost_per_packet))}</td>
+                      <td className="px-4 py-2.5 font-mono font-medium">{String(r.production_number)}</td>
+                      <td className="px-4 py-2.5">{String(r.date)}</td>
+                      <td className="px-4 py-2.5">{String(r.product_name)}</td>
+                      <td className="px-4 py-2.5 text-right">{Number(r.expected_output)}</td>
+                      <td className="px-4 py-2.5 text-right">{Number(r.actual_output)}</td>
+                      <td className="px-4 py-2.5 text-right">{Number(r.yield_percentage)}%</td>
+                      <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.total_cost))}</td>
+                      <td className="px-4 py-2.5 text-right font-semibold">{formatCurrency(Number(r.cost_per_packet))}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -395,28 +394,28 @@ export default function ProductionReportsPage() {
 
           {tab === 'variance' && varQ.data && (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="text-xs uppercase text-slate-500 bg-slate-50 border-b">
+              <table className="w-full text-sm text-left tabular-nums">
+                <thead className="text-[11px] uppercase text-slate-600 bg-slate-100 border-b border-slate-200">
                   <tr>
-                    <th className="px-3 py-2">Production #</th>
-                    <th className="px-3 py-2">Product</th>
-                    <th className="px-3 py-2">Material</th>
-                    <th className="px-3 py-2 text-right">Planned</th>
-                    <th className="px-3 py-2 text-right">Actual</th>
-                    <th className="px-3 py-2 text-right">Variance %</th>
-                    <th className="px-3 py-2">Status</th>
+                    <th className="px-4 py-2.5">Production #</th>
+                    <th className="px-4 py-2.5">Product</th>
+                    <th className="px-4 py-2.5">Material</th>
+                    <th className="px-4 py-2.5 text-right">Planned</th>
+                    <th className="px-4 py-2.5 text-right">Actual</th>
+                    <th className="px-4 py-2.5 text-right">Variance %</th>
+                    <th className="px-4 py-2.5">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-200">
                   {varQ.data.map((r: Record<string, unknown>, i: number) => (
                     <tr key={i}>
-                      <td className="px-3 py-2 font-medium">{String(r.production_number)}</td>
-                      <td className="px-3 py-2">{String(r.product_name)}</td>
-                      <td className="px-3 py-2">{String(r.material_name)}</td>
-                      <td className="px-3 py-2 text-right">{Number(r.planned)} {String(r.unit)}</td>
-                      <td className="px-3 py-2 text-right">{Number(r.actual)} {String(r.unit)}</td>
-                      <td className="px-3 py-2 text-right">{Number(r.variance_pct)}%</td>
-                      <td className="px-3 py-2">
+                      <td className="px-4 py-2.5 font-mono font-medium">{String(r.production_number)}</td>
+                      <td className="px-4 py-2.5">{String(r.product_name)}</td>
+                      <td className="px-4 py-2.5">{String(r.material_name)}</td>
+                      <td className="px-4 py-2.5 text-right">{Number(r.planned)} {String(r.unit)}</td>
+                      <td className="px-4 py-2.5 text-right">{Number(r.actual)} {String(r.unit)}</td>
+                      <td className="px-4 py-2.5 text-right">{Number(r.variance_pct)}%</td>
+                      <td className="px-4 py-2.5">
                         <Badge variant={r.status === 'FLAGGED' ? 'danger' : r.status === 'WARNING' ? 'warning' : 'success'}>
                           {String(r.status)}
                         </Badge>
@@ -429,37 +428,37 @@ export default function ProductionReportsPage() {
           )}
 
           {tab === 'cost' && costQ.data && (
-            <div className="space-y-3">
-              <div className="text-xs text-slate-500">
-                Inventory Valuation: <strong>Weighted Average Cost</strong> · Overhead Allocation: <strong>Directly assigned to production run</strong>
+            <div>
+              <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-xs text-slate-600">
+                Inventory Valuation: <strong>Weighted Average Cost</strong> | Overhead Allocation: <strong>Directly assigned to production run</strong>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <thead className="text-xs uppercase text-slate-500 bg-slate-50 border-b">
+                <table className="w-full text-sm text-left tabular-nums">
+                  <thead className="text-[11px] uppercase text-slate-600 bg-slate-100 border-b border-slate-200">
                     <tr>
-                      <th className="px-3 py-2">Production #</th>
-                      <th className="px-3 py-2">Product</th>
-                      <th className="px-3 py-2 text-right">RM</th>
-                      <th className="px-3 py-2 text-right">Pkg</th>
-                      <th className="px-3 py-2 text-right">Overhead</th>
-                      <th className="px-3 py-2 text-right">Total Cost</th>
-                      <th className="px-3 py-2 text-right">Cost / Pkt</th>
-                      <th className="px-3 py-2 text-right">Selling</th>
-                      <th className="px-3 py-2 text-right">Margin</th>
+                      <th className="px-4 py-2.5">Production #</th>
+                      <th className="px-4 py-2.5">Product</th>
+                      <th className="px-4 py-2.5 text-right">RM</th>
+                      <th className="px-4 py-2.5 text-right">Pkg</th>
+                      <th className="px-4 py-2.5 text-right">Overhead</th>
+                      <th className="px-4 py-2.5 text-right">Total Cost</th>
+                      <th className="px-4 py-2.5 text-right">Cost / Pkt</th>
+                      <th className="px-4 py-2.5 text-right">Selling</th>
+                      <th className="px-4 py-2.5 text-right">Margin</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-200">
                     {costQ.data.map((r: Record<string, unknown>, i: number) => (
                       <tr key={i}>
-                        <td className="px-3 py-2 font-medium">{String(r.production_number)}</td>
-                        <td className="px-3 py-2">{String(r.product_name)}</td>
-                        <td className="px-3 py-2 text-right">{formatCurrency(Number(r.raw_material_cost))}</td>
-                        <td className="px-3 py-2 text-right">{formatCurrency(Number(r.packaging_cost))}</td>
-                        <td className="px-3 py-2 text-right">{formatCurrency(Number(r.labour_cost) + Number(r.gas_power_cost) + Number(r.other_overhead))}</td>
-                        <td className="px-3 py-2 text-right font-semibold">{formatCurrency(Number(r.total_cost))}</td>
-                        <td className="px-3 py-2 text-right">{formatCurrency(Number(r.cost_per_packet))}</td>
-                        <td className="px-3 py-2 text-right">{formatCurrency(Number(r.selling_price))}</td>
-                        <td className="px-3 py-2 text-right font-semibold text-emerald-700">
+                        <td className="px-4 py-2.5 font-mono font-medium">{String(r.production_number)}</td>
+                        <td className="px-4 py-2.5">{String(r.product_name)}</td>
+                        <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.raw_material_cost))}</td>
+                        <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.packaging_cost))}</td>
+                        <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.labour_cost) + Number(r.gas_power_cost) + Number(r.other_overhead))}</td>
+                        <td className="px-4 py-2.5 text-right font-semibold">{formatCurrency(Number(r.total_cost))}</td>
+                        <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.cost_per_packet))}</td>
+                        <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.selling_price))}</td>
+                        <td className="px-4 py-2.5 text-right font-semibold text-emerald-800">
                           {formatCurrency(Number(r.margin_per_packet))} ({Number(r.margin_pct)}%)
                         </td>
                       </tr>
@@ -471,38 +470,38 @@ export default function ProductionReportsPage() {
           )}
 
           {tab === 'payments' && payQ.data && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm bg-slate-50 p-3 rounded-lg">
+            <div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-slate-50 p-4 border-b border-slate-200 tabular-nums">
                 <div>Posted Payments: <strong>{payQ.data.summary.payment_count}</strong></div>
                 <div>Collected: <strong>{formatCurrency(payQ.data.summary.total_collected)}</strong></div>
                 <div>Allocated: <strong>{formatCurrency(payQ.data.summary.total_allocated)}</strong></div>
                 <div>Unallocated: <strong>{formatCurrency(payQ.data.summary.total_unallocated)}</strong></div>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <thead className="text-xs uppercase text-slate-500 bg-slate-50 border-b">
+                <table className="w-full text-sm text-left tabular-nums">
+                  <thead className="text-[11px] uppercase text-slate-600 bg-slate-100 border-b border-slate-200">
                     <tr>
-                      <th className="px-3 py-2">Payment #</th>
-                      <th className="px-3 py-2">Date</th>
-                      <th className="px-3 py-2">Customer</th>
-                      <th className="px-3 py-2">Method</th>
-                      <th className="px-3 py-2 text-right">Amount</th>
-                      <th className="px-3 py-2 text-right">Allocated</th>
-                      <th className="px-3 py-2 text-right">Unallocated</th>
-                      <th className="px-3 py-2">Status</th>
+                      <th className="px-4 py-2.5">Payment #</th>
+                      <th className="px-4 py-2.5">Date</th>
+                      <th className="px-4 py-2.5">Customer</th>
+                      <th className="px-4 py-2.5">Method</th>
+                      <th className="px-4 py-2.5 text-right">Amount</th>
+                      <th className="px-4 py-2.5 text-right">Allocated</th>
+                      <th className="px-4 py-2.5 text-right">Unallocated</th>
+                      <th className="px-4 py-2.5">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-200">
                     {payQ.data.items.map((r: Record<string, unknown>, i: number) => (
                       <tr key={i}>
-                        <td className="px-3 py-2 font-medium">{String(r.payment_number)}</td>
-                        <td className="px-3 py-2">{String(r.date)}</td>
-                        <td className="px-3 py-2">{String(r.customer_name)}</td>
-                        <td className="px-3 py-2">{String(r.payment_method)}</td>
-                        <td className="px-3 py-2 text-right font-semibold">{formatCurrency(Number(r.amount))}</td>
-                        <td className="px-3 py-2 text-right">{formatCurrency(Number(r.allocated))}</td>
-                        <td className="px-3 py-2 text-right">{formatCurrency(Number(r.unallocated))}</td>
-                        <td className="px-3 py-2"><Badge variant="info">{String(r.status)}</Badge></td>
+                        <td className="px-4 py-2.5 font-mono font-medium">{String(r.payment_number)}</td>
+                        <td className="px-4 py-2.5">{String(r.date)}</td>
+                        <td className="px-4 py-2.5">{String(r.customer_name)}</td>
+                        <td className="px-4 py-2.5">{String(r.payment_method)}</td>
+                        <td className="px-4 py-2.5 text-right font-semibold">{formatCurrency(Number(r.amount))}</td>
+                        <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.allocated))}</td>
+                        <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.unallocated))}</td>
+                        <td className="px-4 py-2.5"><Badge variant="info">{String(r.status)}</Badge></td>
                       </tr>
                     ))}
                   </tbody>

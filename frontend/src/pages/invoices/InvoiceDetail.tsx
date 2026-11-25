@@ -1,15 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  Copy,
-  Download,
-  FileMinus2,
-  Send,
-  Share2,
-  XCircle,
-} from 'lucide-react';
 import { dispatchService, invoiceService } from '@/services/sales.service';
 import { creditNoteService } from '@/services/finance.service';
 import { auditLogService } from '@/services/dashboard.service';
@@ -19,9 +10,11 @@ import { formatCurrency, formatDate, getApiErrorMessage } from '@/utils/format';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { ErrorAlert } from '@/components/ui/ErrorAlert';
+import { ChevronLeftIcon, DownloadIcon } from '@/components/ui/Icons';
 import { Input } from '@/components/ui/Input';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { Modal } from '@/components/ui/Modal';
+import { DetailSkeleton } from '@/components/ui/Skeleton';
 import { OrderStatusBadge } from '@/components/sales/OrderStatusBadge';
 
 export default function InvoiceDetail() {
@@ -43,7 +36,7 @@ export default function InvoiceDetail() {
   const [cnTaxable, setCnTaxable] = useState('');
   const [cnRestock, setCnRestock] = useState(false);
 
-  const { data: invoice, isLoading, error } = useQuery({
+  const { data: invoice, isLoading, error, refetch } = useQuery({
     queryKey: ['invoice', id],
     queryFn: () => invoiceService.getById(id!),
     enabled: Boolean(id),
@@ -135,13 +128,15 @@ export default function InvoiceDetail() {
     }
   };
 
-  if (isLoading) return <LoadingSpinner message="Loading invoice..." />;
+  if (isLoading) return <DetailSkeleton />;
 
   if (error || !invoice) {
     return (
-      <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-        {getApiErrorMessage(error, 'Invoice not found')}
-      </div>
+      <ErrorAlert
+        title="Invoice not found"
+        message={getApiErrorMessage(error, 'Failed to load GST invoice details')}
+        onRetry={() => void refetch()}
+      />
     );
   }
 
@@ -156,12 +151,12 @@ export default function InvoiceDetail() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" onClick={() => navigate('/invoices')}>
-            <ArrowLeft className="w-4 h-4" />
+            <ChevronLeftIcon className="w-4 h-4" />
             Back
           </Button>
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-2xl font-bold text-slate-900 font-mono">
+              <h1 className="text-xl font-semibold text-slate-900 font-mono">
                 {invoice.invoice_number}
               </h1>
               <OrderStatusBadge status={invoice.status} />
@@ -174,27 +169,23 @@ export default function InvoiceDetail() {
 
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => void handleDownloadPdf()}>
-            <Download className="w-4 h-4" />
+            <DownloadIcon className="w-4 h-4" />
             Download PDF
           </Button>
           <Button variant="secondary" onClick={() => setShareModalOpen(true)}>
-            <Share2 className="w-4 h-4" />
             Share
           </Button>
           {isAdmin && invoice.status === 'POSTED' && hasRemainingToDispatch && (
             <Button onClick={() => setDispatchModalOpen(true)}>
-              <Send className="w-4 h-4" />
               Create Dispatch
             </Button>
           )}
           {isAdmin && invoice.status === 'POSTED' && (
             <>
               <Button variant="secondary" onClick={() => setCnModalOpen(true)}>
-                <FileMinus2 className="w-4 h-4" />
                 Issue Credit Note
               </Button>
               <Button variant="danger" onClick={() => setCancelModalOpen(true)}>
-                <XCircle className="w-4 h-4" />
                 Cancel Invoice
               </Button>
             </>
@@ -203,7 +194,7 @@ export default function InvoiceDetail() {
       </div>
 
       {invoice.status === 'CANCELLED' && (
-        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm">
+        <div className="p-4 rounded-md bg-red-50 border border-red-200 text-red-800 text-sm">
           <div className="font-semibold">Invoice Cancelled</div>
           <p className="mt-1">Reason: {invoice.cancellation_reason}</p>
         </div>
@@ -218,7 +209,7 @@ export default function InvoiceDetail() {
             </div>
             <div className="flex justify-between">
               <dt className="text-slate-500">State</dt>
-              <dd>{invoice.customer_state || '—'}</dd>
+              <dd>{invoice.customer_state || '-'}</dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-slate-500">GSTIN</dt>
@@ -228,7 +219,7 @@ export default function InvoiceDetail() {
         </Card>
 
         <Card title="Tax & Financial Summary">
-          <dl className="space-y-1.5 text-sm">
+          <dl className="space-y-1.5 text-sm tabular-nums">
             <div className="flex justify-between">
               <dt className="text-slate-500">Financial Year</dt>
               <dd className="font-medium">{invoice.financial_year}</dd>
@@ -255,13 +246,13 @@ export default function InvoiceDetail() {
                 <dd>{formatCurrency(invoice.igst_amount)}</dd>
               </div>
             )}
-            <div className="flex justify-between pt-2 border-t border-slate-200 font-bold text-base">
+            <div className="flex justify-between pt-2 border-t border-slate-200 font-semibold text-base">
               <dt>Grand Total</dt>
-              <dd className="text-indigo-600">{formatCurrency(invoice.grand_total)}</dd>
+              <dd className="text-brand-600">{formatCurrency(invoice.grand_total)}</dd>
             </div>
             <div className="flex justify-between text-xs pt-1">
               <dt className="text-slate-500">Due Date</dt>
-              <dd>{invoice.due_date ? formatDate(invoice.due_date) : '—'}</dd>
+              <dd>{invoice.due_date ? formatDate(invoice.due_date) : '-'}</dd>
             </div>
             <div className="flex justify-between text-xs">
               <dt className="text-slate-500">Paid / Credited</dt>
@@ -279,9 +270,9 @@ export default function InvoiceDetail() {
 
       <Card title="Invoice Line Items">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm text-left border-collapse">
+          <table className="w-full text-sm text-left border-collapse tabular-nums">
             <thead>
-              <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+              <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
                 <th className="py-2 pr-4">Item</th>
                 <th className="py-2 px-3">HSN</th>
                 <th className="py-2 px-3 text-right">Qty</th>
@@ -296,7 +287,7 @@ export default function InvoiceDetail() {
               {invoice.items.map((item) => (
                 <tr key={item.id}>
                   <td className="py-2.5 pr-4 font-medium text-slate-900">{item.description}</td>
-                  <td className="py-2.5 px-3 font-mono text-xs text-slate-500">{item.hsn_code || '—'}</td>
+                  <td className="py-2.5 px-3 font-mono text-xs text-slate-500">{item.hsn_code || '-'}</td>
                   <td className="py-2.5 px-3 text-right">{item.quantity}</td>
                   <td className="py-2.5 px-3 text-right text-slate-600">{item.dispatched_quantity}</td>
                   <td className="py-2.5 px-3 text-right">{formatCurrency(item.unit_price)}</td>
@@ -324,7 +315,7 @@ export default function InvoiceDetail() {
             <input
               readOnly
               value={shareUrl}
-              className="flex-1 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-mono text-slate-700"
+              className="flex-1 rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-mono text-slate-700"
             />
             <Button
               variant="secondary"
@@ -334,7 +325,6 @@ export default function InvoiceDetail() {
                 toast.success('Secure invoice link copied');
               }}
             >
-              <Copy className="w-4 h-4" />
               Copy
             </Button>
           </div>
@@ -343,7 +333,7 @@ export default function InvoiceDetail() {
               href={whatsappHref}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center justify-center px-4 py-2 rounded-lg text-sm font-medium bg-emerald-600 hover:bg-emerald-700 text-white"
+              className="inline-flex items-center justify-center px-4 py-2 rounded-md text-sm font-medium bg-emerald-600 hover:bg-emerald-700 text-white"
             >
               Share via WhatsApp
             </a>
@@ -367,13 +357,13 @@ export default function InvoiceDetail() {
           <p className="text-slate-600">
             Posting this dispatch will validate finished-goods inventory and record negative <strong>DISPATCH</strong> stock movements atomically.
           </p>
-          <div className="bg-slate-50 rounded-lg p-3 space-y-1.5 border border-slate-200">
+          <div className="bg-slate-50 rounded-md p-3 space-y-1.5 border border-slate-200 tabular-nums">
             {invoice.items
               .filter((i) => i.remaining_quantity > 0)
               .map((i) => (
                 <div key={i.id} className="flex justify-between">
                   <span className="font-medium text-slate-800">{i.description}</span>
-                  <span className="font-semibold text-indigo-600">
+                  <span className="font-semibold text-brand-600">
                     {i.remaining_quantity} {i.unit}
                   </span>
                 </div>
@@ -433,11 +423,11 @@ export default function InvoiceDetail() {
       {/* Credit Notes Section */}
       {creditNotes && creditNotes.items.length > 0 && (
         <Card title="Credit Notes Against This Invoice">
-          <div className="space-y-2 text-sm">
+          <div className="space-y-2 text-sm tabular-nums">
             {creditNotes.items.map((cn) => (
-              <div key={cn.id} className="flex flex-wrap items-center justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+              <div key={cn.id} className="flex flex-wrap items-center justify-between p-2.5 rounded-md bg-slate-50 border border-slate-200">
                 <div>
-                  <span className="font-mono font-semibold text-indigo-700">{cn.credit_note_number}</span>{' '}
+                  <span className="font-mono font-semibold text-brand-700">{cn.credit_note_number}</span>{' '}
                   <Badge variant="info">{cn.credit_type}</Badge>{' '}
                   <span className="text-xs text-slate-500">· {cn.reason}</span>
                 </div>
@@ -455,7 +445,7 @@ export default function InvoiceDetail() {
         <Card title="Audit Traceability Chain">
           <div className="flex flex-wrap gap-2">
             {trace.chain.map((step, i) => (
-              <div key={i} className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs">
+              <div key={i} className="px-3 py-2 rounded-md border border-slate-200 bg-slate-50 text-xs">
                 <div className="text-slate-500">{step.step}</div>
                 <div className="font-semibold text-slate-900">{step.reference}</div>
               </div>
@@ -463,8 +453,8 @@ export default function InvoiceDetail() {
           </div>
           {isAdmin && invoice.outstanding_amount > 0 && (
             <div className="mt-3">
-              <Link to="/payments/new" className="text-xs font-medium text-indigo-600 hover:underline">
-                Record Payment against this invoice →
+              <Link to="/payments/new" className="text-xs font-medium text-brand-600 hover:underline">
+                Record Payment against this invoice
               </Link>
             </div>
           )}
@@ -475,7 +465,7 @@ export default function InvoiceDetail() {
       <Modal
         isOpen={cnModalOpen}
         onClose={() => setCnModalOpen(false)}
-        title={`Issue Credit Note — ${invoice.invoice_number}`}
+        title={`Issue Credit Note - ${invoice.invoice_number}`}
       >
         <form
           onSubmit={(e) => {
@@ -492,10 +482,10 @@ export default function InvoiceDetail() {
             <select
               value={cnType}
               onChange={(e) => setCnType(e.target.value as 'FINANCIAL' | 'SALES_RETURN')}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
             >
-              <option value="FINANCIAL">FINANCIAL (Billing / Rate / Rebate adjustment — No stock move)</option>
-              <option value="SALES_RETURN">SALES_RETURN (Physical return — Finished Goods Restock)</option>
+              <option value="FINANCIAL">FINANCIAL (Billing / Rate / Rebate adjustment - No stock move)</option>
+              <option value="SALES_RETURN">SALES_RETURN (Physical return - Finished Goods Restock)</option>
             </select>
           </div>
           {cnType === 'SALES_RETURN' && (
@@ -504,9 +494,9 @@ export default function InvoiceDetail() {
                 type="checkbox"
                 checked={cnRestock}
                 onChange={(e) => setCnRestock(e.target.checked)}
-                className="rounded border-slate-300 text-indigo-600"
+                className="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
               />
-              Restock Finished Goods into Inventory Ledger (`SALES_RETURN`)
+              Restock Finished Goods into Inventory Ledger (SALES_RETURN)
             </label>
           )}
           <Input

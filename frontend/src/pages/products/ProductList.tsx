@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Eye, Package, Pencil, Plus } from 'lucide-react';
 import { productService } from '@/services/product.service';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -10,6 +9,7 @@ import { formatCurrency, formatDate, getApiErrorMessage } from '@/utils/format';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorAlert } from '@/components/ui/ErrorAlert';
 import { Modal } from '@/components/ui/Modal';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
@@ -29,7 +29,7 @@ export default function ProductList() {
   const [viewItem, setViewItem] = useState<Product | null>(null);
   const [statusTarget, setStatusTarget] = useState<Product | null>(null);
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['products', search, statusFilter, page],
     queryFn: () =>
       productService.getAll({
@@ -64,10 +64,10 @@ export default function ProductList() {
   const columns: TableColumn<Product>[] = [
     { key: 'product_code', header: 'Code', render: (p) => <span className="font-mono font-medium text-slate-900">{p.product_code}</span> },
     { key: 'name', header: 'Product' },
-    { key: 'pack_size', header: 'Pack Size', render: (p) => p.pack_size || '—' },
-    { key: 'selling_price', header: 'Price', render: (p) => <span className="font-medium">{formatCurrency(p.selling_price)}</span> },
-    { key: 'gst_rate', header: 'GST', render: (p) => `${p.gst_rate}%` },
-    { key: 'hsn_code', header: 'HSN', render: (p) => p.hsn_code || '—' },
+    { key: 'pack_size', header: 'Pack Size', render: (p) => p.pack_size || '-' },
+    { key: 'selling_price', header: 'Price', render: (p) => <span className="font-medium tabular-nums">{formatCurrency(p.selling_price)}</span> },
+    { key: 'gst_rate', header: 'GST', render: (p) => <span className="tabular-nums">{p.gst_rate}%</span> },
+    { key: 'hsn_code', header: 'HSN', render: (p) => <span className="font-mono text-xs">{p.hsn_code || '-'}</span> },
     {
       key: 'is_active',
       header: 'Status',
@@ -82,13 +82,13 @@ export default function ProductList() {
       key: 'actions',
       header: 'Actions',
       render: (p) => (
-        <div className="flex items-center gap-1.5">
-          <Button variant="ghost" size="sm" onClick={() => setViewItem(p)} title="View details">
-            <Eye className="w-4 h-4" />
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="sm" onClick={() => setViewItem(p)}>
+            View
           </Button>
           {isAdmin && (
-            <Button variant="ghost" size="sm" onClick={() => navigate(`/products/${p.id}/edit`)} title="Edit product">
-              <Pencil className="w-4 h-4" />
+            <Button variant="ghost" size="sm" onClick={() => navigate(`/products/${p.id}/edit`)}>
+              Edit
             </Button>
           )}
         </div>
@@ -99,13 +99,12 @@ export default function ProductList() {
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <Package className="w-6 h-6 text-indigo-600" />
-          <h1 className="text-2xl font-bold text-slate-900">Products</h1>
+        <div>
+          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">Products</h1>
+          <p className="text-xs text-slate-500 mt-0.5">Finished snack SKUs, pack sizes, HSN codes, and GST rates</p>
         </div>
         {isAdmin && (
           <Button onClick={() => navigate('/products/new')}>
-            <Plus className="w-4 h-4" />
             Add Product
           </Button>
         )}
@@ -137,23 +136,23 @@ export default function ProductList() {
       </div>
 
       {error && (
-        <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-          {getApiErrorMessage(error, 'Failed to load products')}
-        </div>
+        <ErrorAlert
+          message={getApiErrorMessage(error, 'Failed to load products')}
+          onRetry={() => void refetch()}
+        />
       )}
 
       {!isLoading && items.length === 0 ? (
         <EmptyState
-          icon={Package}
           title="No products found"
-          description="Try adjusting your search or add a finished good product."
-          action={isAdmin ? { label: '+ Add Product', onClick: () => navigate('/products/new') } : undefined}
+          description="Adjust your search or add a finished good product."
+          action={isAdmin ? { label: 'Add Product', onClick: () => navigate('/products/new') } : undefined}
         />
       ) : (
         <>
           <div className="grid grid-cols-1 gap-3 md:hidden">
             {items.map((p) => (
-              <div key={p.id} className="bg-white rounded-xl border border-slate-200 p-4 space-y-2">
+              <div key={p.id} className="bg-white rounded-md border border-slate-300/80 p-4 space-y-2">
                 <div className="flex items-start justify-between">
                   <div>
                     <div className="text-xs font-mono text-slate-500">{p.product_code}</div>
@@ -161,9 +160,9 @@ export default function ProductList() {
                   </div>
                   <StatusToggle isActive={p.is_active} onToggle={isAdmin ? () => setStatusTarget(p) : undefined} />
                 </div>
-                <div className="flex items-center gap-3 text-sm text-slate-600">
+                <div className="flex items-center gap-3 text-sm text-slate-600 tabular-nums">
                   <span className="font-semibold text-slate-900">{formatCurrency(p.selling_price)}</span>
-                  <span>{p.pack_size || '—'}</span>
+                  <span>{p.pack_size || '-'}</span>
                   <span>GST {p.gst_rate}%</span>
                 </div>
                 <div className="pt-2 flex gap-2">
@@ -181,8 +180,8 @@ export default function ProductList() {
           </div>
 
           {total > 20 && (
-            <div className="flex items-center justify-between text-sm text-slate-600">
-              <span>Showing {(page - 1) * 20 + 1}–{Math.min(page * 20, total)} of {total}</span>
+            <div className="flex items-center justify-between text-sm text-slate-600 tabular-nums">
+              <span>Showing {(page - 1) * 20 + 1}-{Math.min(page * 20, total)} of {total}</span>
               <div className="flex gap-2">
                 <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</Button>
                 <Button variant="secondary" size="sm" disabled={page * 20 >= total} onClick={() => setPage((p) => p + 1)}>Next</Button>
@@ -200,12 +199,12 @@ export default function ProductList() {
       >
         {viewItem && (
           <div className="space-y-4">
-            <dl className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
-              <div><dt className="text-slate-500">Pack Size</dt><dd className="font-medium">{viewItem.pack_size || '—'}</dd></div>
+            <dl className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm tabular-nums">
+              <div><dt className="text-slate-500">Pack Size</dt><dd className="font-medium">{viewItem.pack_size || '-'}</dd></div>
               <div><dt className="text-slate-500">Selling Price</dt><dd className="font-medium">{formatCurrency(viewItem.selling_price)}</dd></div>
               <div><dt className="text-slate-500">GST Rate</dt><dd className="font-medium">{viewItem.gst_rate}%</dd></div>
-              <div><dt className="text-slate-500">HSN Code</dt><dd className="font-mono font-medium">{viewItem.hsn_code || '—'}</dd></div>
-              <div><dt className="text-slate-500">Category</dt><dd className="font-medium">{viewItem.category || '—'}</dd></div>
+              <div><dt className="text-slate-500">HSN Code</dt><dd className="font-mono font-medium">{viewItem.hsn_code || '-'}</dd></div>
+              <div><dt className="text-slate-500">Category</dt><dd className="font-medium">{viewItem.category || '-'}</dd></div>
               <div><dt className="text-slate-500">Status</dt><dd className="font-medium">{viewItem.is_active ? 'Active' : 'Inactive'}</dd></div>
             </dl>
             {priceHistory && priceHistory.length > 0 && (
@@ -213,9 +212,9 @@ export default function ProductList() {
                 <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
                   Price History
                 </h4>
-                <div className="space-y-1.5 text-xs">
+                <div className="space-y-1.5 text-xs tabular-nums">
                   {priceHistory.map((ph) => (
-                    <div key={ph.id} className="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-lg">
+                    <div key={ph.id} className="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-md border border-slate-200">
                       <span className="font-medium text-slate-900">{formatCurrency(ph.price)}</span>
                       <span className="text-slate-500">
                         From {formatDate(ph.effective_from)}

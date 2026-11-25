@@ -1,12 +1,13 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ShoppingCart } from 'lucide-react';
 import { customerService } from '@/services/customer.service';
 import type { SalesOrder } from '@/types';
 import { formatCurrency, formatDate, getApiErrorMessage } from '@/utils/format';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { ErrorAlert } from '@/components/ui/ErrorAlert';
+import { ChevronLeftIcon } from '@/components/ui/Icons';
+import { DetailSkeleton } from '@/components/ui/Skeleton';
 import { Table, type TableColumn } from '@/components/ui/Table';
 import { OrderStatusBadge } from '@/components/sales/OrderStatusBadge';
 
@@ -14,19 +15,21 @@ export default function CustomerSales() {
   const { id } = useParams();
   const navigate = useNavigate();
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['customer-sales', id],
     queryFn: () => customerService.getSalesSummary(id!),
     enabled: Boolean(id),
   });
 
-  if (isLoading) return <LoadingSpinner message="Loading customer sales..." />;
+  if (isLoading) return <DetailSkeleton />;
 
   if (error || !data) {
     return (
-      <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-        {getApiErrorMessage(error, 'Failed to load customer sales')}
-      </div>
+      <ErrorAlert
+        title="Customer sales unavailable"
+        message={getApiErrorMessage(error, 'Failed to load customer sales')}
+        onRetry={() => void refetch()}
+      />
     );
   }
 
@@ -38,7 +41,7 @@ export default function CustomerSales() {
         <button
           type="button"
           onClick={() => navigate(`/orders/${o.id}`)}
-          className="font-mono font-semibold text-indigo-600 hover:underline"
+          className="font-mono font-semibold text-brand-600 hover:underline"
         >
           {o.order_number}
         </button>
@@ -48,7 +51,7 @@ export default function CustomerSales() {
     {
       key: 'grand_total',
       header: 'Total',
-      render: (o) => <span className="font-semibold">{formatCurrency(o.grand_total)}</span>,
+      render: (o) => <span className="font-semibold tabular-nums">{formatCurrency(o.grand_total)}</span>,
     },
     {
       key: 'status',
@@ -61,39 +64,38 @@ export default function CustomerSales() {
     <div className="space-y-5 max-w-4xl">
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="sm" onClick={() => navigate('/customers')}>
-          <ArrowLeft className="w-4 h-4" />
+          <ChevronLeftIcon className="w-4 h-4" />
           Back
         </Button>
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">{data.customer_name}</h1>
+          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">{data.customer_name}</h1>
           <p className="text-xs text-slate-500">
             {data.customer_code} · {[data.city, data.state].filter(Boolean).join(', ')}
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-nums">
         <Card>
-          <div className="text-xs text-slate-500">Orders</div>
-          <div className="text-2xl font-bold text-slate-900 mt-1">{data.order_count}</div>
+          <div className="text-xs font-medium text-slate-500">Orders</div>
+          <div className="text-xl font-semibold text-slate-900 mt-1">{data.order_count}</div>
         </Card>
         <Card>
-          <div className="text-xs text-slate-500">Total Sales</div>
-          <div className="text-2xl font-bold text-indigo-600 mt-1">
+          <div className="text-xs font-medium text-slate-500">Total Sales</div>
+          <div className="text-xl font-semibold text-brand-600 mt-1">
             {formatCurrency(data.total_sales)}
           </div>
         </Card>
         <Card>
-          <div className="text-xs text-slate-500">Last Order</div>
-          <div className="text-xl font-bold text-slate-900 mt-1">
+          <div className="text-xs font-medium text-slate-500">Last Order</div>
+          <div className="text-xl font-semibold text-slate-900 mt-1">
             {formatDate(data.last_order_date)}
           </div>
         </Card>
       </div>
 
       <div className="space-y-2">
-        <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-          <ShoppingCart className="w-4 h-4 text-indigo-600" />
+        <h2 className="text-base font-semibold text-slate-900">
           Order History
         </h2>
         <Table

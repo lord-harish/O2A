@@ -3,14 +3,22 @@ export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['"IBM Plex Sans"', 'Segoe UI', 'system-ui', '-apple-system', 'sans-serif'],
+        mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+      },
       colors: {
-        primary: {
-          50: '#eef2ff',
-          100: '#e0e7ff',
-          500: '#6366f1',
-          600: '#4f46e5',
-          700: '#4338ca',
+        brand: {
+          50: '#eff4fa',
+          100: '#dce6f2',
+          200: '#bfcee0',
+          500: '#2b5282',
+          600: '#1e3a5f',
+          700: '#162c49',
         },
+        canvas: '#f1f3f5',
+        surface: '#ffffff',
+        mutedSurface: '#e9edf2',
       },
     },
   },

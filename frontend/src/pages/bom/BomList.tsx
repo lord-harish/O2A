@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ClipboardList, Eye, Pencil, Plus } from 'lucide-react';
 import { bomService } from '@/services/bom.service';
 import { useToast } from '@/contexts/ToastContext';
 import type { BOM } from '@/types';
@@ -10,6 +9,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorAlert } from '@/components/ui/ErrorAlert';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
 import { StatusToggle } from '@/components/ui/StatusToggle';
@@ -24,7 +24,7 @@ export default function BomList() {
   const [statusFilter, setStatusFilter] = useState('');
   const [statusTarget, setStatusTarget] = useState<BOM | null>(null);
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['boms', search, statusFilter],
     queryFn: () =>
       bomService.getAll({
@@ -51,9 +51,9 @@ export default function BomList() {
 
   const columns: TableColumn<BOM>[] = [
     { key: 'bom_code', header: 'BOM Code', render: (b) => <span className="font-mono font-medium text-slate-900">{b.bom_code}</span> },
-    { key: 'product_name', header: 'Product', render: (b) => b.product_name || '—' },
-    { key: 'batch_size', header: 'Batch Size', render: (b) => `${b.batch_size} ${b.batch_unit}` },
-    { key: 'expected_output', header: 'Expected Output', render: (b) => `${b.expected_output} ${b.output_unit}` },
+    { key: 'product_name', header: 'Product', render: (b) => b.product_name || '-' },
+    { key: 'batch_size', header: 'Batch Size', render: (b) => <span className="tabular-nums">{b.batch_size} {b.batch_unit}</span> },
+    { key: 'expected_output', header: 'Expected Output', render: (b) => <span className="tabular-nums">{b.expected_output} {b.output_unit}</span> },
     { key: 'version', header: 'Version', render: (b) => <Badge variant="info">v{b.version}</Badge> },
     { key: 'items', header: 'Items', render: (b) => `${b.items.length} items` },
     {
@@ -65,12 +65,12 @@ export default function BomList() {
       key: 'actions',
       header: 'Actions',
       render: (b) => (
-        <div className="flex items-center gap-1.5">
-          <Button variant="ghost" size="sm" onClick={() => navigate(`/bom/${b.id}`)} title="View BOM">
-            <Eye className="w-4 h-4" />
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="sm" onClick={() => navigate(`/bom/${b.id}`)}>
+            View
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => navigate(`/bom/${b.id}/edit`)} title="Edit BOM">
-            <Pencil className="w-4 h-4" />
+          <Button variant="ghost" size="sm" onClick={() => navigate(`/bom/${b.id}/edit`)}>
+            Edit
           </Button>
         </div>
       ),
@@ -80,12 +80,11 @@ export default function BomList() {
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <ClipboardList className="w-6 h-6 text-indigo-600" />
-          <h1 className="text-2xl font-bold text-slate-900">Bills of Materials (BOM)</h1>
+        <div>
+          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">Bills of Materials (BOM)</h1>
+          <p className="text-xs text-slate-500 mt-0.5">Standard production recipes linking materials and expected yield</p>
         </div>
         <Button onClick={() => navigate('/bom/new')}>
-          <Plus className="w-4 h-4" />
           Create BOM
         </Button>
       </div>
@@ -106,17 +105,17 @@ export default function BomList() {
       </div>
 
       {error && (
-        <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-          {getApiErrorMessage(error, 'Failed to load BOMs')}
-        </div>
+        <ErrorAlert
+          message={getApiErrorMessage(error, 'Failed to load BOMs')}
+          onRetry={() => void refetch()}
+        />
       )}
 
       {!isLoading && items.length === 0 ? (
         <EmptyState
-          icon={ClipboardList}
-          title="No BOMs found"
+          title="No BOMs configured"
           description="Create a standard recipe linking raw materials and packaging to a finished product."
-          action={{ label: '+ Create BOM', onClick: () => navigate('/bom/new') }}
+          action={{ label: 'Create BOM', onClick: () => navigate('/bom/new') }}
         />
       ) : (
         <Table columns={columns} data={items} loading={isLoading} />

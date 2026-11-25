@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
-import { AlertCircle, CheckCircle2, Info, X, AlertTriangle } from 'lucide-react';
+import { CloseIcon } from '@/components/ui/Icons';
 
 type ToastType = 'success' | 'error' | 'warning' | 'info';
 
@@ -18,11 +18,11 @@ interface ToastContextType {
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
 
-const TOAST_STYLES: Record<ToastType, { bg: string; icon: typeof CheckCircle2 }> = {
-  success: { bg: 'bg-emerald-600 text-white', icon: CheckCircle2 },
-  error: { bg: 'bg-red-600 text-white', icon: AlertCircle },
-  warning: { bg: 'bg-amber-500 text-white', icon: AlertTriangle },
-  info: { bg: 'bg-indigo-600 text-white', icon: Info },
+const TOAST_STYLES: Record<ToastType, { box: string; tag: string }> = {
+  success: { box: 'bg-emerald-800 text-white border-emerald-900', tag: 'OK' },
+  error: { box: 'bg-red-800 text-white border-red-900', tag: 'Error' },
+  warning: { box: 'bg-amber-700 text-white border-amber-800', tag: 'Notice' },
+  info: { box: 'bg-brand-600 text-white border-brand-700', tag: 'Info' },
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -54,14 +54,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none">
         {toasts.map((toast) => {
           const style = TOAST_STYLES[toast.type];
-          const Icon = style.icon;
           return (
             <div
               key={toast.id}
               role="alert"
-              className={`pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg text-sm font-medium ${style.bg}`}
+              className={`pointer-events-auto flex items-center gap-3 px-4 py-3 rounded border text-sm font-medium ${style.box}`}
             >
-              <Icon className="w-5 h-5 shrink-0" />
+              <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-black/20">
+                {style.tag}
+              </span>
               <span className="flex-1">{toast.message}</span>
               <button
                 type="button"
@@ -69,7 +70,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 className="p-0.5 rounded hover:bg-white/20 transition-colors"
                 aria-label="Close notification"
               >
-                <X className="w-4 h-4" />
+                <CloseIcon className="w-4 h-4" />
               </button>
             </div>
           );
@@ -79,7 +80,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function useToast(): ToastContextType {
+export function useToast() {
   const ctx = useContext(ToastContext);
   if (!ctx) {
     throw new Error('useToast must be used within a ToastProvider');

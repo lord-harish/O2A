@@ -14,6 +14,11 @@ const STATUS_MAP: Record<
   DISPATCHED: { label: 'Dispatched', variant: 'success' },
   CANCELLED: { label: 'Cancelled', variant: 'danger' },
   POSTED: { label: 'Posted', variant: 'success' },
+  CREDITED: { label: 'Credited', variant: 'info' },
+  UNPAID: { label: 'Unpaid', variant: 'warning' },
+  PARTIALLY_PAID: { label: 'Partially Paid', variant: 'warning' },
+  PAID: { label: 'Paid', variant: 'success' },
+  OVERDUE: { label: 'Overdue', variant: 'danger' },
 };
 
 export function OrderStatusBadge({ status }: { status: string }) {

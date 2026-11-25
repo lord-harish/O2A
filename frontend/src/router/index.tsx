@@ -46,6 +46,8 @@ import ReceivablesPage from '@/pages/payments/ReceivablesPage';
 import CustomerStatementPage from '@/pages/payments/CustomerStatementPage';
 import ReconciliationPage from '@/pages/audit/ReconciliationPage';
 import MonthEndPage from '@/pages/audit/MonthEndPage';
+import TermsPage from '@/pages/legal/TermsPage';
+import PrivacyPage from '@/pages/legal/PrivacyPage';
 
 function ProtectedRoute({ allowedRoles }: { allowedRoles?: string[] }) {
   const { loading, isAuthenticated, hasAnyRole } = useAuth();
@@ -73,6 +75,8 @@ export default function AppRouter() {
         <Route path="/signup" element={<Register />} />
         <Route path="/register" element={<Register />} />
       </Route>
+      <Route path="/terms" element={<TermsPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
 
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>

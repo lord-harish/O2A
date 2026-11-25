@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { CloseIcon, SearchIcon } from '@/components/ui/Icons';
 
 interface SearchInputProps {
   value: string;
@@ -31,13 +31,13 @@ export function SearchInput({
 
   return (
     <div className={`relative w-full sm:max-w-xs ${className}`}>
-      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+      <SearchIcon className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
       <input
         type="text"
         value={localValue}
         onChange={(e) => setLocalValue(e.target.value)}
         placeholder={placeholder}
-        className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-8 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+        className="w-full rounded border border-slate-300 bg-white pl-9 pr-8 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-100"
       />
       {localValue && (
         <button
@@ -49,7 +49,7 @@ export function SearchInput({
           className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
           aria-label="Clear search"
         >
-          <X className="w-4 h-4" />
+          <CloseIcon className="w-4 h-4" />
         </button>
       )}
     </div>

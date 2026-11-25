@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Copy, Pencil } from 'lucide-react';
 import { bomService } from '@/services/bom.service';
 import { useToast } from '@/contexts/ToastContext';
 import type { BOMItem } from '@/types';
@@ -10,7 +9,9 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { ErrorAlert } from '@/components/ui/ErrorAlert';
+import { ChevronLeftIcon } from '@/components/ui/Icons';
+import { DetailSkeleton } from '@/components/ui/Skeleton';
 import { Table, type TableColumn } from '@/components/ui/Table';
 
 export default function BomDetail() {
@@ -20,7 +21,7 @@ export default function BomDetail() {
   const toast = useToast();
   const [confirmStatus, setConfirmStatus] = useState(false);
 
-  const { data: bom, isLoading, error } = useQuery({
+  const { data: bom, isLoading, error, refetch } = useQuery({
     queryKey: ['bom', id],
     queryFn: () => bomService.getById(id!),
     enabled: Boolean(id),
@@ -48,13 +49,15 @@ export default function BomDetail() {
     onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to create new version')),
   });
 
-  if (isLoading) return <LoadingSpinner message="Loading BOM details..." />;
+  if (isLoading) return <DetailSkeleton />;
 
   if (error || !bom) {
     return (
-      <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-        {getApiErrorMessage(error, 'BOM not found')}
-      </div>
+      <ErrorAlert
+        title="BOM not found"
+        message={getApiErrorMessage(error, 'Failed to load BOM details')}
+        onRetry={() => void refetch()}
+      />
     );
   }
 
@@ -69,7 +72,7 @@ export default function BomDetail() {
       ),
     },
     { key: 'material_name', header: 'Material', render: (item) => item.material_name || item.material_id },
-    { key: 'quantity', header: 'Quantity', render: (item) => <span className="font-medium">{item.quantity}</span> },
+    { key: 'quantity', header: 'Quantity', render: (item) => <span className="font-medium tabular-nums">{item.quantity}</span> },
     { key: 'unit', header: 'Unit' },
   ];
 
@@ -78,12 +81,12 @@ export default function BomDetail() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" onClick={() => navigate('/bom')}>
-            <ArrowLeft className="w-4 h-4" />
+            <ChevronLeftIcon className="w-4 h-4" />
             Back
           </Button>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold text-slate-900">
+              <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
                 {bom.product_name || 'BOM'}
               </h1>
               <Badge variant="info">v{bom.version}</Badge>
@@ -97,7 +100,6 @@ export default function BomDetail() {
 
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" onClick={() => navigate(`/bom/${bom.id}/edit`)}>
-            <Pencil className="w-4 h-4" />
             Edit
           </Button>
           <Button
@@ -106,7 +108,6 @@ export default function BomDetail() {
             loading={versionMutation.isPending}
             onClick={() => versionMutation.mutate()}
           >
-            <Copy className="w-4 h-4" />
             New Version
           </Button>
           <Button

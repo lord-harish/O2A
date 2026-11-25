@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, CheckCircle2, XCircle } from 'lucide-react';
 import { inventoryService, productionService } from '@/services/production.service';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -10,9 +9,11 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { ErrorAlert } from '@/components/ui/ErrorAlert';
+import { ChevronLeftIcon } from '@/components/ui/Icons';
 import { Input } from '@/components/ui/Input';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { Modal } from '@/components/ui/Modal';
+import { DetailSkeleton } from '@/components/ui/Skeleton';
 import { OrderStatusBadge } from '@/components/sales/OrderStatusBadge';
 
 export default function ProductionDetail() {
@@ -27,7 +28,7 @@ export default function ProductionDetail() {
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
 
-  const { data: run, isLoading, error } = useQuery({
+  const { data: run, isLoading, error, refetch } = useQuery({
     queryKey: ['production-run', id],
     queryFn: () => productionService.getById(id!),
     enabled: Boolean(id),
@@ -64,13 +65,15 @@ export default function ProductionDetail() {
     onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to cancel run')),
   });
 
-  if (isLoading) return <LoadingSpinner message="Loading production run..." />;
+  if (isLoading) return <DetailSkeleton />;
 
   if (error || !run) {
     return (
-      <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-        {getApiErrorMessage(error, 'Production run not found')}
-      </div>
+      <ErrorAlert
+        title="Production run not found"
+        message={getApiErrorMessage(error, 'Failed to load production run details')}
+        onRetry={() => void refetch()}
+      />
     );
   }
 
@@ -83,12 +86,12 @@ export default function ProductionDetail() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" onClick={() => navigate('/production')}>
-            <ArrowLeft className="w-4 h-4" />
+            <ChevronLeftIcon className="w-4 h-4" />
             Back
           </Button>
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-2xl font-bold text-slate-900 font-mono">
+              <h1 className="text-xl font-semibold text-slate-900 font-mono">
                 {run.production_number}
               </h1>
               <OrderStatusBadge status={run.status} />
@@ -106,13 +109,11 @@ export default function ProductionDetail() {
           <div className="flex gap-2">
             {run.status === 'DRAFT' && (
               <Button onClick={() => setPostDialogOpen(true)}>
-                <CheckCircle2 className="w-4 h-4" />
                 Post Production Run
               </Button>
             )}
             {run.status !== 'CANCELLED' && (
               <Button variant="danger" onClick={() => setCancelModalOpen(true)}>
-                <XCircle className="w-4 h-4" />
                 {run.status === 'POSTED' ? 'Reverse / Cancel' : 'Cancel'}
               </Button>
             )}
@@ -121,37 +122,37 @@ export default function ProductionDetail() {
       </div>
 
       {/* Output & Yield Summary */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 tabular-nums">
         <Card>
-          <div className="text-xs text-slate-500">Expected Output</div>
-          <div className="text-2xl font-bold text-slate-900 mt-1">{run.planned_output} {run.output_unit}</div>
+          <div className="text-xs font-medium text-slate-500">Expected Output</div>
+          <div className="text-xl font-semibold text-slate-900 mt-1">{run.planned_output} {run.output_unit}</div>
         </Card>
         <Card>
-          <div className="text-xs text-slate-500">Actual Good Output</div>
-          <div className="text-2xl font-bold text-emerald-600 mt-1">{run.actual_good_output} {run.output_unit}</div>
+          <div className="text-xs font-medium text-slate-500">Actual Good Output</div>
+          <div className="text-xl font-semibold text-emerald-700 mt-1">{run.actual_good_output} {run.output_unit}</div>
         </Card>
         <Card>
-          <div className="text-xs text-slate-500">Yield & Variance</div>
-          <div className="text-xl font-bold mt-1 flex items-center gap-1.5">
+          <div className="text-xs font-medium text-slate-500">Yield & Variance</div>
+          <div className="text-xl font-semibold mt-1 flex items-center gap-1.5 flex-wrap">
             <span>{run.yield_percentage}%</span>
             <span className={`text-sm ${run.yield_flagged ? 'text-amber-600' : 'text-slate-500'}`}>
               ({run.yield_variance_pct}%)
             </span>
-            {run.yield_flagged && <AlertTriangle className="w-4 h-4 text-amber-500" />}
+            {run.yield_flagged && <Badge variant="warning">Flagged</Badge>}
           </div>
         </Card>
         <Card>
-          <div className="text-xs text-slate-500">Cost / Good Packet</div>
-          <div className="text-2xl font-bold text-indigo-600 mt-1">{formatCurrency(run.cost_per_packet)}</div>
+          <div className="text-xs font-medium text-slate-500">Cost / Good Packet</div>
+          <div className="text-xl font-semibold text-brand-600 mt-1">{formatCurrency(run.cost_per_packet)}</div>
         </Card>
       </div>
 
       {/* Material Consumption & Variance */}
       <Card title="Planned vs Actual Material Consumption & Variance">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm text-left border-collapse">
+          <table className="w-full text-sm text-left border-collapse tabular-nums">
             <thead>
-              <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+              <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
                 <th className="py-2 pr-4">Material</th>
                 <th className="py-2 px-3">Type</th>
                 <th className="py-2 px-3 text-right">Planned</th>
@@ -178,7 +179,7 @@ export default function ProductionDetail() {
                   <td className="py-2.5 px-3 text-right">
                     <Badge variant={c.is_flagged ? 'warning' : 'default'}>
                       {c.variance_percentage > 0 ? `+${c.variance_percentage}%` : `${c.variance_percentage}%`}
-                      {c.is_flagged ? ' ⚠' : ''}
+                      {c.is_flagged ? ' Flagged' : ''}
                     </Badge>
                   </td>
                   <td className="py-2.5 pl-3 text-right font-semibold">{formatCurrency(c.total_cost)}</td>
@@ -199,19 +200,19 @@ export default function ProductionDetail() {
               <div className="flex justify-between"><span className="text-slate-500">Posted At</span><span>{formatDateTime(run.posted_at)}</span></div>
             )}
           </div>
-          <div className="space-y-1.5 bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <div className="space-y-1.5 bg-slate-50 p-4 rounded-md border border-slate-200 tabular-nums">
             <div className="flex justify-between"><span className="text-slate-600">Raw Materials</span><span className="font-medium">{formatCurrency(run.total_material_cost)}</span></div>
             <div className="flex justify-between"><span className="text-slate-600">Packaging Materials</span><span className="font-medium">{formatCurrency(run.total_packaging_cost)}</span></div>
             <div className="flex justify-between"><span className="text-slate-600">Labour Cost</span><span className="font-medium">{formatCurrency(run.cost_details?.labour_cost ?? 0)}</span></div>
             <div className="flex justify-between"><span className="text-slate-600">Gas / Power</span><span className="font-medium">{formatCurrency((run.cost_details?.gas_cost ?? 0) + (run.cost_details?.power_cost ?? 0))}</span></div>
             <div className="flex justify-between"><span className="text-slate-600">Other Overhead</span><span className="font-medium">{formatCurrency(run.cost_details?.other_overhead ?? 0)}</span></div>
-            <div className="flex justify-between pt-2 border-t border-slate-300 font-bold text-base">
+            <div className="flex justify-between pt-2 border-t border-slate-300 font-semibold text-base">
               <span>Total Production Cost</span>
-              <span className="text-indigo-600">{formatCurrency(run.total_production_cost)}</span>
+              <span className="text-brand-600">{formatCurrency(run.total_production_cost)}</span>
             </div>
             <div className="flex justify-between text-xs text-slate-600">
               <span>Cost per Good Packet ({run.actual_good_output} pkts)</span>
-              <span className="font-bold text-slate-900">{formatCurrency(run.cost_per_packet)}</span>
+              <span className="font-semibold text-slate-900">{formatCurrency(run.cost_per_packet)}</span>
             </div>
           </div>
         </div>

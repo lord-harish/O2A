@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { bomService } from '@/services/bom.service';
 import { productService } from '@/services/product.service';
 import { productionService } from '@/services/production.service';
@@ -12,6 +11,7 @@ import { formatCurrency, getApiErrorMessage } from '@/utils/format';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { ChevronLeftIcon } from '@/components/ui/Icons';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
@@ -148,11 +148,11 @@ export default function ProductionForm() {
     <div className="space-y-5 max-w-5xl">
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="sm" onClick={() => navigate('/production')}>
-          <ArrowLeft className="w-4 h-4" />
+          <ChevronLeftIcon className="w-4 h-4" />
           Back
         </Button>
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">New Production Run</h1>
+          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">New Production Run</h1>
           <p className="text-xs text-slate-500">
             Select product & BOM, enter actual material consumption, output, wastage, and overheads
           </p>
@@ -173,7 +173,7 @@ export default function ProductionForm() {
             }}
             options={(productsData?.items ?? []).map((p) => ({
               value: p.id,
-              label: `${p.product_code} — ${p.name} (${p.pack_size || ''})`,
+              label: `${p.product_code} - ${p.name} (${p.pack_size || ''})`,
             }))}
           />
           <Select
@@ -183,7 +183,7 @@ export default function ProductionForm() {
             onChange={(e) => setBomId(e.target.value)}
             options={activeBoms.map((b) => ({
               value: b.id,
-              label: `${b.bom_code} (v${b.version}) — ${b.expected_output} ${b.output_unit}/batch`,
+              label: `${b.bom_code} (v${b.version}) - ${b.expected_output} ${b.output_unit}/batch`,
             }))}
           />
           <Input
@@ -196,7 +196,7 @@ export default function ProductionForm() {
           />
         </div>
         {selectedBom && (
-          <div className="mt-3 p-3 rounded-lg bg-indigo-50/70 border border-indigo-100 text-xs text-indigo-900 flex flex-wrap gap-4">
+          <div className="mt-3 p-3 rounded-md bg-brand-50 border border-brand-200 text-xs text-brand-700 flex flex-wrap gap-4 tabular-nums">
             <span>Expected Output: <strong>{expectedOutput} {selectedBom.output_unit}</strong></span>
             <span>Tolerance Threshold: <strong>±{tolerance}%</strong></span>
             <span>Valuation Method: <strong>Weighted Average Cost</strong></span>
@@ -217,7 +217,7 @@ export default function ProductionForm() {
               return (
                 <div
                   key={`${line.material_type}-${line.material_id}`}
-                  className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end p-3 rounded-xl bg-slate-50 border border-slate-200"
+                  className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end p-3 rounded-md bg-slate-50 border border-slate-200"
                 >
                   <div className="sm:col-span-3">
                     <div className="flex items-center gap-1.5">
@@ -226,7 +226,7 @@ export default function ProductionForm() {
                       </Badge>
                       <span className="font-semibold text-sm text-slate-900">{line.material_name}</span>
                     </div>
-                    <div className="text-xs text-slate-500 mt-1">
+                    <div className="text-xs text-slate-500 mt-1 tabular-nums">
                       Planned: <strong>{planned} {line.unit}</strong>
                     </div>
                   </div>
@@ -258,11 +258,11 @@ export default function ProductionForm() {
                       }}
                     />
                   </div>
-                  <div className="sm:col-span-3 pb-2 text-right">
+                  <div className="sm:col-span-3 pb-2 text-right tabular-nums">
                     <div className="text-xs text-slate-500">Total: {actualTotal} {line.unit}</div>
-                    <div className={`text-xs font-bold ${flagged ? 'text-amber-600' : 'text-emerald-600'}`}>
+                    <div className={`text-xs font-semibold ${flagged ? 'text-amber-600' : 'text-emerald-600'}`}>
                       {varPct > 0 ? `+${varPct.toFixed(2)}%` : `${varPct.toFixed(2)}%`}
-                      {flagged ? ' ⚠ FLAGGED' : ' Normal'}
+                      {flagged ? ' (Flagged)' : ' Normal'}
                     </div>
                   </div>
                 </div>
@@ -337,7 +337,7 @@ export default function ProductionForm() {
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={() => navigate('/production')}>Cancel</Button>
           <Button loading={prepareMutation.isPending} onClick={() => prepareMutation.mutate()}>
-            Review Variance, Costing & Post →
+            Review Variance, Costing & Post
           </Button>
         </div>
       )}
@@ -346,37 +346,39 @@ export default function ProductionForm() {
       <Modal
         isOpen={Boolean(confirmRun)}
         onClose={() => setConfirmRun(null)}
-        title={`Confirm Production Run — ${confirmRun?.production_number}`}
+        title={`Confirm Production Run - ${confirmRun?.production_number}`}
         size="lg"
       >
         {confirmRun && (
           <div className="space-y-4 text-sm">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3 rounded-md border border-slate-200 tabular-nums">
               <div>
                 <div className="text-xs text-slate-500">Expected</div>
-                <div className="font-bold">{confirmRun.planned_output} {confirmRun.output_unit}</div>
+                <div className="font-semibold">{confirmRun.planned_output} {confirmRun.output_unit}</div>
               </div>
               <div>
                 <div className="text-xs text-slate-500">Actual Good</div>
-                <div className="font-bold text-emerald-700">{confirmRun.actual_good_output} {confirmRun.output_unit}</div>
+                <div className="font-semibold text-emerald-700">{confirmRun.actual_good_output} {confirmRun.output_unit}</div>
               </div>
               <div>
                 <div className="text-xs text-slate-500">Yield Variance</div>
-                <div className={`font-bold flex items-center gap-1 ${confirmRun.yield_flagged ? 'text-amber-700' : 'text-slate-900'}`}>
-                  {confirmRun.yield_variance_pct}%
-                  {confirmRun.yield_flagged && <AlertTriangle className="w-4 h-4 text-amber-500" />}
+                <div className="font-semibold flex items-center gap-1.5">
+                  <span className={confirmRun.yield_flagged ? 'text-amber-700' : 'text-slate-900'}>
+                    {confirmRun.yield_variance_pct}%
+                  </span>
+                  {confirmRun.yield_flagged && <Badge variant="warning">Flagged</Badge>}
                 </div>
               </div>
               <div>
                 <div className="text-xs text-slate-500">Cost / Packet</div>
-                <div className="font-bold text-indigo-600">{formatCurrency(confirmRun.cost_per_packet)}</div>
+                <div className="font-semibold text-brand-600">{formatCurrency(confirmRun.cost_per_packet)}</div>
               </div>
             </div>
 
             <div className="space-y-1.5">
               <div className="text-xs font-semibold uppercase text-slate-500">Stock Impact & Variance</div>
               {confirmRun.consumptions.map((c) => (
-                <div key={c.id} className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                <div key={c.id} className="flex items-center justify-between py-1.5 border-b border-slate-100 tabular-nums">
                   <span>{c.material_name}</span>
                   <div className="flex items-center gap-3">
                     <span className="font-mono text-red-600">-{c.total_consumed} {c.unit}</span>
@@ -386,15 +388,15 @@ export default function ProductionForm() {
                   </div>
                 </div>
               ))}
-              <div className="flex items-center justify-between py-1.5 font-semibold text-emerald-700">
+              <div className="flex items-center justify-between py-1.5 font-semibold text-emerald-700 tabular-nums">
                 <span>Finished Goods ({confirmRun.product_name})</span>
                 <span>+{confirmRun.actual_good_output} {confirmRun.output_unit}</span>
               </div>
             </div>
 
-            <div className="flex justify-between items-center pt-2 border-t border-slate-200 font-bold">
+            <div className="flex justify-between items-center pt-2 border-t border-slate-200 font-semibold tabular-nums">
               <span>Total Production Cost ({confirmRun.valuation_method})</span>
-              <span className="text-lg text-indigo-600">{formatCurrency(confirmRun.total_production_cost)}</span>
+              <span className="text-lg text-brand-600">{formatCurrency(confirmRun.total_production_cost)}</span>
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
@@ -402,7 +404,6 @@ export default function ProductionForm() {
                 Save as Draft
               </Button>
               <Button loading={postMutation.isPending} onClick={() => postMutation.mutate()}>
-                <CheckCircle2 className="w-4 h-4" />
                 Post Production Run
               </Button>
             </div>

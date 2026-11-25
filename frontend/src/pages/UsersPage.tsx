@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, ShieldCheck } from 'lucide-react';
 import { userService } from '@/services/user.service';
 import { useToast } from '@/contexts/ToastContext';
 import type { User } from '@/types';
@@ -8,6 +7,7 @@ import { getApiErrorMessage } from '@/utils/format';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { ErrorAlert } from '@/components/ui/ErrorAlert';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { SearchInput } from '@/components/ui/SearchInput';
@@ -28,7 +28,7 @@ export default function UsersPage() {
   const [password, setPassword] = useState('');
   const [role, setRole] = useState('SALESMAN');
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['users', search],
     queryFn: () => userService.getAll({ search: search || undefined, page: 1, page_size: 50 }),
   });
@@ -73,7 +73,7 @@ export default function UsersPage() {
   const columns: TableColumn<User>[] = [
     { key: 'name', header: 'Name' },
     { key: 'email', header: 'Email' },
-    { key: 'phone', header: 'Phone', render: (u) => u.phone || '—' },
+    { key: 'phone', header: 'Phone', render: (u) => u.phone || '-' },
     {
       key: 'roles',
       header: 'Role',
@@ -111,12 +111,11 @@ export default function UsersPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <ShieldCheck className="w-6 h-6 text-indigo-600" />
-          <h1 className="text-2xl font-bold text-slate-900">User Management</h1>
+        <div>
+          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">User Management</h1>
+          <p className="text-xs text-slate-500 mt-0.5">Manage role-based accounts and authentication status</p>
         </div>
         <Button onClick={() => setModalOpen(true)}>
-          <Plus className="w-4 h-4" />
           Add User
         </Button>
       </div>
@@ -128,9 +127,10 @@ export default function UsersPage() {
       />
 
       {error && (
-        <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-          {getApiErrorMessage(error)}
-        </div>
+        <ErrorAlert
+          message={getApiErrorMessage(error, 'Failed to load users')}
+          onRetry={() => void refetch()}
+        />
       )}
 
       <Table

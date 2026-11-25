@@ -3,7 +3,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft } from 'lucide-react';
 import { z } from 'zod';
 import { packagingMaterialService } from '@/services/packagingMaterial.service';
 import { useToast } from '@/contexts/ToastContext';
@@ -11,9 +10,10 @@ import { packagingMaterialSchema, VALID_UNITS } from '@/utils/validation';
 import { getApiErrorMessage } from '@/utils/format';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { ChevronLeftIcon } from '@/components/ui/Icons';
 import { Input } from '@/components/ui/Input';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { Select } from '@/components/ui/Select';
+import { FormSkeleton } from '@/components/ui/Skeleton';
 
 type FormValues = z.infer<typeof packagingMaterialSchema>;
 
@@ -77,16 +77,16 @@ export default function PackagingMaterialForm() {
     onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to save packaging material')),
   });
 
-  if (isEdit && isLoading) return <LoadingSpinner message="Loading packaging material..." />;
+  if (isEdit && isLoading) return <FormSkeleton />;
 
   return (
     <div className="space-y-5 max-w-2xl">
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="sm" onClick={() => navigate('/packaging-materials')}>
-          <ArrowLeft className="w-4 h-4" />
+          <ChevronLeftIcon className="w-4 h-4" />
           Back
         </Button>
-        <h1 className="text-2xl font-bold text-slate-900">
+        <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
           {isEdit ? 'Edit Packaging Material' : 'Add Packaging Material'}
         </h1>
       </div>
@@ -126,7 +126,7 @@ export default function PackagingMaterialForm() {
               <label className="block text-sm font-medium text-slate-700 mb-1">Description</label>
               <textarea
                 rows={2}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
                 {...register('description')}
               />
             </div>

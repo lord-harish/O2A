@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Plus, ShoppingBag, XCircle } from 'lucide-react';
 import { purchaseService } from '@/services/production.service';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -10,6 +9,7 @@ import { formatCurrency, formatDate, getApiErrorMessage } from '@/utils/format';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorAlert } from '@/components/ui/ErrorAlert';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
@@ -28,7 +28,7 @@ export default function PurchaseList() {
   const [cancelTarget, setCancelTarget] = useState<Purchase | null>(null);
   const [cancelReason, setCancelReason] = useState('');
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['purchases', statusFilter],
     queryFn: () =>
       purchaseService.getAll({
@@ -41,7 +41,7 @@ export default function PurchaseList() {
   const postMutation = useMutation({
     mutationFn: (id: string) => purchaseService.post(id),
     onSuccess: (p) => {
-      toast.success(`Purchase ${p.purchase_number} posted & stock received`);
+      toast.success(`Purchase ${p.purchase_number} posted and stock received`);
       setPostTarget(null);
       queryClient.invalidateQueries({ queryKey: ['purchases'] });
       queryClient.invalidateQueries({ queryKey: ['inventory-balances'] });
@@ -70,7 +70,7 @@ export default function PurchaseList() {
       header: 'Purchase #',
       render: (p) => <span className="font-mono font-semibold text-slate-900">{p.purchase_number}</span>,
     },
-    { key: 'supplier_name', header: 'Supplier', render: (p) => p.supplier_name || '—' },
+    { key: 'supplier_name', header: 'Supplier', render: (p) => p.supplier_name || '-' },
     { key: 'purchase_date', header: 'Date', render: (p) => formatDate(p.purchase_date) },
     {
       key: 'items',
@@ -81,6 +81,7 @@ export default function PurchaseList() {
     {
       key: 'total_amount',
       header: 'Total',
+      className: 'text-right',
       render: (p) => <span className="font-semibold">{formatCurrency(p.total_amount)}</span>,
     },
     {
@@ -95,35 +96,30 @@ export default function PurchaseList() {
         canWrite && p.status === 'DRAFT' ? (
           <div className="flex items-center gap-1.5">
             <Button size="sm" onClick={() => setPostTarget(p)}>
-              <CheckCircle2 className="w-3.5 h-3.5" />
               Post Receipt
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setCancelTarget(p)}>
-              <XCircle className="w-4 h-4 text-red-500" />
+            <Button variant="danger" size="sm" onClick={() => setCancelTarget(p)}>
+              Cancel
             </Button>
           </div>
         ) : (
-          <span className="text-xs text-slate-400">—</span>
+          <span className="text-xs text-slate-400">-</span>
         ),
     },
   ];
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <ShoppingBag className="w-6 h-6 text-indigo-600" />
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">Purchases & Material Receipts</h1>
-            <p className="text-xs text-slate-500">
-              Posting a purchase creates stock receipts in the ledger and updates Weighted Average Cost
-            </p>
-          </div>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-300/80">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">Purchases and Material Receipts</h1>
+          <p className="text-xs text-slate-600 mt-0.5">
+            Posting a purchase records stock receipts in the ledger and updates Weighted Average Cost
+          </p>
         </div>
         {canWrite && (
           <Button onClick={() => navigate('/purchases/new')}>
-            <Plus className="w-4 h-4" />
-            New Purchase
+            + New Purchase
           </Button>
         )}
       </div>
@@ -142,14 +138,15 @@ export default function PurchaseList() {
       </div>
 
       {error && (
-        <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-          {getApiErrorMessage(error, 'Failed to load purchases')}
-        </div>
+        <ErrorAlert
+          title="Unable to load purchases"
+          message={getApiErrorMessage(error, 'Failed to load purchases')}
+          onRetry={() => void refetch()}
+        />
       )}
 
       {!isLoading && items.length === 0 ? (
         <EmptyState
-          icon={ShoppingBag}
           title="No purchases recorded"
           description="Record a raw material or packaging purchase to receive stock into the ledger."
           action={canWrite ? { label: '+ New Purchase', onClick: () => navigate('/purchases/new') } : undefined}

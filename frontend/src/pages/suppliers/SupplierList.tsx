@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Eye, Pencil, Plus, Truck } from 'lucide-react';
 import { supplierService } from '@/services/supplier.service';
 import { useToast } from '@/contexts/ToastContext';
 import type { Supplier } from '@/types';
@@ -9,6 +8,7 @@ import { formatDate, getApiErrorMessage } from '@/utils/format';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorAlert } from '@/components/ui/ErrorAlert';
 import { Modal } from '@/components/ui/Modal';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
@@ -25,7 +25,7 @@ export default function SupplierList() {
   const [viewItem, setViewItem] = useState<Supplier | null>(null);
   const [statusTarget, setStatusTarget] = useState<Supplier | null>(null);
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['suppliers', search, statusFilter],
     queryFn: () =>
       supplierService.getAll({
@@ -53,9 +53,9 @@ export default function SupplierList() {
   const columns: TableColumn<Supplier>[] = [
     { key: 'supplier_code', header: 'Code', render: (s) => <span className="font-mono font-medium text-slate-900">{s.supplier_code}</span> },
     { key: 'name', header: 'Supplier Name' },
-    { key: 'phone', header: 'Phone', render: (s) => s.phone || '—' },
-    { key: 'city', header: 'City', render: (s) => s.city || '—' },
-    { key: 'gstin', header: 'GSTIN', render: (s) => <span className="font-mono text-xs">{s.gstin || '—'}</span> },
+    { key: 'phone', header: 'Phone', render: (s) => s.phone || '-' },
+    { key: 'city', header: 'City', render: (s) => s.city || '-' },
+    { key: 'gstin', header: 'GSTIN', render: (s) => <span className="font-mono text-xs">{s.gstin || '-'}</span> },
     {
       key: 'is_active',
       header: 'Status',
@@ -65,12 +65,12 @@ export default function SupplierList() {
       key: 'actions',
       header: 'Actions',
       render: (s) => (
-        <div className="flex items-center gap-1.5">
-          <Button variant="ghost" size="sm" onClick={() => setViewItem(s)} title="View details">
-            <Eye className="w-4 h-4" />
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="sm" onClick={() => setViewItem(s)}>
+            View
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => navigate(`/suppliers/${s.id}/edit`)} title="Edit supplier">
-            <Pencil className="w-4 h-4" />
+          <Button variant="ghost" size="sm" onClick={() => navigate(`/suppliers/${s.id}/edit`)}>
+            Edit
           </Button>
         </div>
       ),
@@ -80,12 +80,11 @@ export default function SupplierList() {
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <Truck className="w-6 h-6 text-indigo-600" />
-          <h1 className="text-2xl font-bold text-slate-900">Suppliers</h1>
+        <div>
+          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">Suppliers</h1>
+          <p className="text-xs text-slate-500 mt-0.5">Raw material and packaging vendors</p>
         </div>
         <Button onClick={() => navigate('/suppliers/new')}>
-          <Plus className="w-4 h-4" />
           Add Supplier
         </Button>
       </div>
@@ -106,17 +105,17 @@ export default function SupplierList() {
       </div>
 
       {error && (
-        <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-          {getApiErrorMessage(error, 'Failed to load suppliers')}
-        </div>
+        <ErrorAlert
+          message={getApiErrorMessage(error, 'Failed to load suppliers')}
+          onRetry={() => void refetch()}
+        />
       )}
 
       {!isLoading && items.length === 0 ? (
         <EmptyState
-          icon={Truck}
           title="No suppliers found"
           description="Add raw material or packaging suppliers."
-          action={{ label: '+ Add Supplier', onClick: () => navigate('/suppliers/new') }}
+          action={{ label: 'Add Supplier', onClick: () => navigate('/suppliers/new') }}
         />
       ) : (
         <Table columns={columns} data={items} loading={isLoading} />
@@ -130,11 +129,11 @@ export default function SupplierList() {
         {viewItem && (
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
             <div><dt className="text-slate-500">Status</dt><dd className="font-medium">{viewItem.is_active ? 'Active' : 'Inactive'}</dd></div>
-            <div><dt className="text-slate-500">Phone</dt><dd className="font-medium">{viewItem.phone || '—'}</dd></div>
-            <div><dt className="text-slate-500">Email</dt><dd className="font-medium">{viewItem.email || '—'}</dd></div>
-            <div><dt className="text-slate-500">GSTIN</dt><dd className="font-mono font-medium">{viewItem.gstin || '—'}</dd></div>
-            <div className="sm:col-span-2"><dt className="text-slate-500">Address</dt><dd className="font-medium">{viewItem.address || '—'}</dd></div>
-            <div><dt className="text-slate-500">City / State</dt><dd className="font-medium">{[viewItem.city, viewItem.state].filter(Boolean).join(', ') || '—'}</dd></div>
+            <div><dt className="text-slate-500">Phone</dt><dd className="font-medium">{viewItem.phone || '-'}</dd></div>
+            <div><dt className="text-slate-500">Email</dt><dd className="font-medium">{viewItem.email || '-'}</dd></div>
+            <div><dt className="text-slate-500">GSTIN</dt><dd className="font-mono font-medium">{viewItem.gstin || '-'}</dd></div>
+            <div className="sm:col-span-2"><dt className="text-slate-500">Address</dt><dd className="font-medium">{viewItem.address || '-'}</dd></div>
+            <div><dt className="text-slate-500">City / State</dt><dd className="font-medium">{[viewItem.city, viewItem.state].filter(Boolean).join(', ') || '-'}</dd></div>
             <div><dt className="text-slate-500">Created</dt><dd className="font-medium">{formatDate(viewItem.created_at)}</dd></div>
           </dl>
         )}

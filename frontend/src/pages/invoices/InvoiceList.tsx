@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Download, Eye, FileText } from 'lucide-react';
 import { invoiceService } from '@/services/sales.service';
 import { useToast } from '@/contexts/ToastContext';
 import type { Invoice } from '@/types';
 import { formatCurrency, formatDate, getApiErrorMessage } from '@/utils/format';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorAlert } from '@/components/ui/ErrorAlert';
+import { DownloadIcon } from '@/components/ui/Icons';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
 import { Table, type TableColumn } from '@/components/ui/Table';
@@ -19,7 +20,7 @@ export default function InvoiceList() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['invoices', search, statusFilter],
     queryFn: () =>
       invoiceService.getAll({
@@ -56,20 +57,20 @@ export default function InvoiceList() {
         <button
           type="button"
           onClick={() => navigate(`/invoices/${inv.id}`)}
-          className="font-mono font-semibold text-indigo-600 hover:underline"
+          className="font-mono font-semibold text-brand-600 hover:underline"
         >
           {inv.invoice_number}
         </button>
       ),
     },
-    { key: 'customer_name', header: 'Customer', render: (inv) => inv.customer_name || '—' },
-    { key: 'order_number', header: 'Order', render: (inv) => <span className="font-mono text-xs">{inv.order_number || '—'}</span> },
+    { key: 'customer_name', header: 'Customer', render: (inv) => inv.customer_name || '-' },
+    { key: 'order_number', header: 'Order', render: (inv) => <span className="font-mono text-xs">{inv.order_number || '-'}</span> },
     { key: 'invoice_date', header: 'Date', render: (inv) => formatDate(inv.invoice_date) },
     { key: 'place_of_supply', header: 'Place of Supply' },
     {
       key: 'grand_total',
       header: 'Total',
-      render: (inv) => <span className="font-semibold">{formatCurrency(inv.grand_total)}</span>,
+      render: (inv) => <span className="font-semibold tabular-nums">{formatCurrency(inv.grand_total)}</span>,
     },
     {
       key: 'status',
@@ -81,11 +82,12 @@ export default function InvoiceList() {
       header: 'Actions',
       render: (inv) => (
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" onClick={() => navigate(`/invoices/${inv.id}`)} title="View Invoice">
-            <Eye className="w-4 h-4" />
+          <Button variant="ghost" size="sm" onClick={() => navigate(`/invoices/${inv.id}`)}>
+            View
           </Button>
           <Button variant="ghost" size="sm" onClick={() => void handleDownloadPdf(inv)} title="Download PDF">
-            <Download className="w-4 h-4" />
+            <DownloadIcon className="w-3.5 h-3.5" />
+            PDF
           </Button>
         </div>
       ),
@@ -94,14 +96,11 @@ export default function InvoiceList() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-2.5">
-        <FileText className="w-6 h-6 text-indigo-600" />
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">GST Invoices</h1>
-          <p className="text-xs text-slate-500">
-            Generated from approved sales orders with financial-year sequential numbering
-          </p>
-        </div>
+      <div>
+        <h1 className="text-xl font-semibold text-slate-900 tracking-tight">GST Invoices</h1>
+        <p className="text-xs text-slate-500 mt-0.5">
+          Generated from approved sales orders with financial-year sequential numbering
+        </p>
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -120,15 +119,15 @@ export default function InvoiceList() {
       </div>
 
       {error && (
-        <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-          {getApiErrorMessage(error, 'Failed to load invoices')}
-        </div>
+        <ErrorAlert
+          message={getApiErrorMessage(error, 'Failed to load invoices')}
+          onRetry={() => void refetch()}
+        />
       )}
 
       {!isLoading && items.length === 0 ? (
         <EmptyState
-          icon={FileText}
-          title="No invoices yet"
+          title="No invoices generated"
           description="Approve a sales order and generate its GST invoice."
         />
       ) : (

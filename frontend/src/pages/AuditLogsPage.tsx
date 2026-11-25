@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { FileSearch } from 'lucide-react';
 import { auditLogService } from '@/services/dashboard.service';
 import type { AuditLog } from '@/types';
 import { formatDateTime, getApiErrorMessage } from '@/utils/format';
 import { Badge } from '@/components/ui/Badge';
+import { ErrorAlert } from '@/components/ui/ErrorAlert';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Table, type TableColumn } from '@/components/ui/Table';
@@ -16,7 +16,7 @@ export default function AuditLogsPage() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['audit-logs', actionFilter, entityFilter, entityIdFilter, dateFrom, dateTo],
     queryFn: () =>
       auditLogService.getAll({
@@ -63,9 +63,9 @@ export default function AuditLogsPage() {
       header: 'Entity / Reference',
       render: (log) => (
         <div>
-          <div className="font-medium text-slate-800">{log.entity_type || '—'}</div>
+          <div className="font-medium text-slate-800">{log.entity_type || '-'}</div>
           {log.entity_id && (
-            <div className="text-[11px] font-mono text-slate-400">{log.entity_id.slice(0, 12)}…</div>
+            <div className="text-[11px] font-mono text-slate-500">{log.entity_id.slice(0, 12)}...</div>
           )}
         </div>
       ),
@@ -75,7 +75,7 @@ export default function AuditLogsPage() {
       header: 'Before',
       render: (log) => (
         <span className="text-xs text-slate-500 font-mono">
-          {log.old_values ? JSON.stringify(log.old_values) : '—'}
+          {log.old_values ? JSON.stringify(log.old_values) : '-'}
         </span>
       ),
     },
@@ -83,8 +83,8 @@ export default function AuditLogsPage() {
       key: 'new_values',
       header: 'After',
       render: (log) => (
-        <span className="text-xs text-slate-600 font-mono">
-          {log.new_values ? JSON.stringify(log.new_values) : '—'}
+        <span className="text-xs text-slate-700 font-mono">
+          {log.new_values ? JSON.stringify(log.new_values) : '-'}
         </span>
       ),
     },
@@ -92,14 +92,11 @@ export default function AuditLogsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-2.5">
-        <FileSearch className="w-6 h-6 text-indigo-600" />
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Audit Trail Viewer</h1>
-          <p className="text-xs text-slate-500">
-            Immutable read-only operational, financial, and security trail
-          </p>
-        </div>
+      <div className="pb-4 border-b border-slate-300/80">
+        <h1 className="text-xl font-bold text-slate-900">Audit Trail Viewer</h1>
+        <p className="text-xs text-slate-600 mt-0.5">
+          Immutable read-only operational, financial, and authentication log
+        </p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -152,18 +149,20 @@ export default function AuditLogsPage() {
         <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
       </div>
 
-      {error && (
-        <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-          {getApiErrorMessage(error)}
-        </div>
+      {error ? (
+        <ErrorAlert
+          title="Unable to load audit logs"
+          message={getApiErrorMessage(error, 'Failed to fetch audit trail')}
+          onRetry={() => void refetch()}
+        />
+      ) : (
+        <Table
+          columns={columns}
+          data={data?.items ?? []}
+          loading={isLoading}
+          emptyMessage="No audit log entries match your filters."
+        />
       )}
-
-      <Table
-        columns={columns}
-        data={data?.items ?? []}
-        loading={isLoading}
-        emptyMessage="No audit log entries match your filters."
-      />
     </div>
   );
 }

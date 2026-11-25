@@ -3,7 +3,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { z } from 'zod';
 import { bomService } from '@/services/bom.service';
 import { packagingMaterialService } from '@/services/packagingMaterial.service';
@@ -14,9 +13,10 @@ import { bomSchema, VALID_UNITS } from '@/utils/validation';
 import { getApiErrorMessage } from '@/utils/format';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { ChevronLeftIcon } from '@/components/ui/Icons';
 import { Input } from '@/components/ui/Input';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { Select } from '@/components/ui/Select';
+import { FormSkeleton } from '@/components/ui/Skeleton';
 
 type FormValues = z.infer<typeof bomSchema>;
 
@@ -117,7 +117,7 @@ export default function BomForm() {
   });
 
   if (isEdit && loadingBom) {
-    return <LoadingSpinner message="Loading BOM..." />;
+    return <FormSkeleton />;
   }
 
   const products = productsData?.items ?? [];
@@ -129,10 +129,10 @@ export default function BomForm() {
     <div className="space-y-5 max-w-4xl">
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="sm" onClick={() => navigate('/bom')}>
-          <ArrowLeft className="w-4 h-4" />
+          <ChevronLeftIcon className="w-4 h-4" />
           Back
         </Button>
-        <h1 className="text-2xl font-bold text-slate-900">
+        <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
           {isEdit ? `Edit BOM (${existing?.bom_code})` : 'Create BOM'}
         </h1>
       </div>
@@ -154,7 +154,7 @@ export default function BomForm() {
               error={errors.product_id?.message}
               options={products.map((p) => ({
                 value: p.id,
-                label: `${p.product_code} — ${p.name} (${p.pack_size || ''})`,
+                label: `${p.product_code} - ${p.name} (${p.pack_size || ''})`,
               }))}
               {...register('product_id')}
             />
@@ -203,7 +203,6 @@ export default function BomForm() {
                 })
               }
             >
-              <Plus className="w-4 h-4" />
               Add Item
             </Button>
           }
@@ -218,17 +217,17 @@ export default function BomForm() {
                 currentType === 'RAW_MATERIAL'
                   ? rawMaterials.map((rm) => ({
                       value: rm.id,
-                      label: `${rm.material_code} — ${rm.name}`,
+                      label: `${rm.material_code} - ${rm.name}`,
                     }))
                   : packagingMaterials.map((pm) => ({
                       value: pm.id,
-                      label: `${pm.material_code} — ${pm.name}`,
+                      label: `${pm.material_code} - ${pm.name}`,
                     }));
 
               return (
                 <div
                   key={field.id}
-                  className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start p-3 rounded-lg bg-slate-50 border border-slate-200"
+                  className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start p-3 rounded-md bg-slate-50 border border-slate-200"
                 >
                   <div className="sm:col-span-3">
                     <Select
@@ -279,9 +278,9 @@ export default function BomForm() {
                       size="sm"
                       disabled={fields.length <= 1}
                       onClick={() => remove(index)}
-                      title="Remove item"
+                      className="text-red-600"
                     >
-                      <Trash2 className="w-4 h-4 text-red-500" />
+                      Remove
                     </Button>
                   </div>
                 </div>

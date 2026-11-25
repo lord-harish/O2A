@@ -1,4 +1,3 @@
-import { AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 
@@ -27,19 +26,16 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title} size="sm">
-      <div className="flex items-start gap-3">
-        <div
-          className={`p-2 rounded-full shrink-0 ${
-            variant === 'danger'
-              ? 'bg-red-50 text-red-600'
-              : 'bg-amber-50 text-amber-600'
-          }`}
-        >
-          <AlertTriangle className="w-5 h-5" />
-        </div>
-        <p className="text-sm text-slate-600 pt-1">{message}</p>
+      <div
+        className={`p-3 rounded border text-sm ${
+          variant === 'danger'
+            ? 'bg-red-50 border-red-200 text-red-900'
+            : 'bg-amber-50 border-amber-200 text-amber-900'
+        }`}
+      >
+        {message}
       </div>
-      <div className="mt-6 flex justify-end gap-2">
+      <div className="mt-5 flex justify-end gap-2">
         <Button variant="secondary" onClick={onClose} disabled={loading}>
           {cancelText}
         </Button>

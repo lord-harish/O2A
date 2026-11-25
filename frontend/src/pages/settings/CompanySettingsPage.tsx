@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Settings } from 'lucide-react';
 import { settingsService } from '@/services/sales.service';
 import { useToast } from '@/contexts/ToastContext';
 import { getApiErrorMessage } from '@/utils/format';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { FormSkeleton } from '@/components/ui/Skeleton';
 
 export default function CompanySettingsPage() {
   const queryClient = useQueryClient();
@@ -62,21 +61,18 @@ export default function CompanySettingsPage() {
     onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to save settings')),
   });
 
-  if (isLoading) return <LoadingSpinner message="Loading company GST settings..." />;
+  if (isLoading) return <FormSkeleton fields={8} />;
 
   return (
     <div className="space-y-5 max-w-3xl">
-      <div className="flex items-center gap-2.5">
-        <Settings className="w-6 h-6 text-indigo-600" />
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Company & GST Configuration</h1>
-          <p className="text-xs text-slate-500">
-            Determines intra-state (CGST + SGST) vs inter-state (IGST) supply and invoice numbering
-          </p>
-        </div>
+      <div className="pb-4 border-b border-slate-300/80">
+        <h1 className="text-xl font-bold text-slate-900">Company and GST Configuration</h1>
+        <p className="text-xs text-slate-600 mt-0.5">
+          Governs place-of-supply GST determination, invoice numbering, payment terms, and variance thresholds
+        </p>
       </div>
 
-      <Card>
+      <Card title="Statutory and Operational Parameters">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -94,14 +90,14 @@ export default function CompanySettingsPage() {
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wide mb-1">
                 Registered Address
               </label>
               <textarea
                 rows={2}
                 value={companyAddress}
                 onChange={(e) => setCompanyAddress(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                className="w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-100"
               />
             </div>
             <Input
@@ -155,7 +151,7 @@ export default function CompanySettingsPage() {
           </div>
           <div className="pt-4 border-t border-slate-200 flex justify-end">
             <Button type="submit" loading={mutation.isPending}>
-              Save GST Settings
+              Save Settings
             </Button>
           </div>
         </form>

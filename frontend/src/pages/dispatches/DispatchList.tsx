@@ -1,17 +1,17 @@
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Send } from 'lucide-react';
 import { dispatchService } from '@/services/sales.service';
 import type { Dispatch } from '@/types';
 import { formatDate, getApiErrorMessage } from '@/utils/format';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorAlert } from '@/components/ui/ErrorAlert';
 import { Table, type TableColumn } from '@/components/ui/Table';
 import { OrderStatusBadge } from '@/components/sales/OrderStatusBadge';
 
 export default function DispatchList() {
   const navigate = useNavigate();
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['dispatches'],
     queryFn: () => dispatchService.getAll({ page: 1, page_size: 50 }),
   });
@@ -31,13 +31,13 @@ export default function DispatchList() {
         <button
           type="button"
           onClick={() => navigate(`/invoices/${d.invoice_id}`)}
-          className="font-mono font-medium text-indigo-600 hover:underline"
+          className="font-mono font-medium text-brand-600 hover:underline"
         >
           {d.invoice_number || d.invoice_id}
         </button>
       ),
     },
-    { key: 'customer_name', header: 'Customer', render: (d) => d.customer_name || '—' },
+    { key: 'customer_name', header: 'Customer', render: (d) => d.customer_name || '-' },
     { key: 'dispatch_date', header: 'Dispatch Date', render: (d) => formatDate(d.dispatch_date) },
     {
       key: 'items',
@@ -54,27 +54,25 @@ export default function DispatchList() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-2.5">
-        <Send className="w-6 h-6 text-indigo-600" />
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Dispatches</h1>
-          <p className="text-xs text-slate-500">
-            Traceable dispatch history linked to posted GST invoices and stock movements
-          </p>
-        </div>
+      <div className="pb-4 border-b border-slate-300/80">
+        <h1 className="text-xl font-bold text-slate-900">Dispatches</h1>
+        <p className="text-xs text-slate-600 mt-0.5">
+          Dispatch records linked to posted GST invoices and finished goods stock issues
+        </p>
       </div>
 
       {error && (
-        <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-          {getApiErrorMessage(error, 'Failed to load dispatches')}
-        </div>
+        <ErrorAlert
+          title="Unable to load dispatches"
+          message={getApiErrorMessage(error, 'Failed to load dispatches')}
+          onRetry={() => void refetch()}
+        />
       )}
 
       {!isLoading && items.length === 0 ? (
         <EmptyState
-          icon={Send}
-          title="No dispatches recorded yet"
-          description="Open a posted GST invoice and click Create Dispatch to ship goods and reduce stock."
+          title="No dispatches recorded"
+          description="Open a posted GST invoice and select Create Dispatch to ship goods and update finished stock."
         />
       ) : (
         <Table columns={columns} data={items} loading={isLoading} />

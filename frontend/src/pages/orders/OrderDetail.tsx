@@ -1,25 +1,19 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  CheckCircle2,
-  FileText,
-  Pencil,
-  Send,
-  XCircle,
-} from 'lucide-react';
 import { invoiceService, orderService } from '@/services/sales.service';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { formatCurrency, formatDate, formatDateTime, getApiErrorMessage } from '@/utils/format';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { ErrorAlert } from '@/components/ui/ErrorAlert';
+import { ChevronLeftIcon } from '@/components/ui/Icons';
 import { Input } from '@/components/ui/Input';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { Modal } from '@/components/ui/Modal';
+import { DetailSkeleton } from '@/components/ui/Skeleton';
 import { OrderStatusBadge } from '@/components/sales/OrderStatusBadge';
 
 export default function OrderDetail() {
@@ -41,7 +35,7 @@ export default function OrderDetail() {
     { product_id: string; name: string; quantity: number; unit_price: number }[]
   >([]);
 
-  const { data: order, isLoading, error } = useQuery({
+  const { data: order, isLoading, error, refetch } = useQuery({
     queryKey: ['order', id],
     queryFn: () => orderService.getById(id!),
     enabled: Boolean(id),
@@ -119,13 +113,15 @@ export default function OrderDetail() {
     onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to create invoice')),
   });
 
-  if (isLoading) return <LoadingSpinner message="Loading order details..." />;
+  if (isLoading) return <DetailSkeleton />;
 
   if (error || !order) {
     return (
-      <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-        {getApiErrorMessage(error, 'Sales order not found')}
-      </div>
+      <ErrorAlert
+        title="Sales order not found"
+        message={getApiErrorMessage(error, 'Failed to load sales order details')}
+        onRetry={() => void refetch()}
+      />
     );
   }
 
@@ -150,18 +146,18 @@ export default function OrderDetail() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" onClick={() => navigate('/orders')}>
-            <ArrowLeft className="w-4 h-4" />
+            <ChevronLeftIcon className="w-4 h-4" />
             Back
           </Button>
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-2xl font-bold text-slate-900 font-mono">
+              <h1 className="text-xl font-semibold text-slate-900 font-mono">
                 {order.order_number}
               </h1>
               <OrderStatusBadge status={order.status} />
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Order Date: {formatDate(order.order_date)} · Salesman: {order.salesman_name || '—'}
+              Order Date: {formatDate(order.order_date)} · Salesman: {order.salesman_name || '-'}
             </p>
           </div>
         </div>
@@ -169,40 +165,34 @@ export default function OrderDetail() {
         <div className="flex flex-wrap gap-2">
           {order.status === 'DRAFT' && (
             <Button loading={submitMutation.isPending} onClick={() => submitMutation.mutate()}>
-              <Send className="w-4 h-4" />
               Submit Order
             </Button>
           )}
           {isAdmin && ['DRAFT', 'SUBMITTED', 'UNDER_REVIEW'].includes(order.status) && (
             <Button variant="secondary" onClick={openEditModal}>
-              <Pencil className="w-4 h-4" />
               Edit Order
             </Button>
           )}
           {canReview && (
             <>
               <Button variant="danger" onClick={() => setRejectModalOpen(true)}>
-                <XCircle className="w-4 h-4" />
                 Reject
               </Button>
               <Button
                 disabled={stockCheck ? !stockCheck.all_sufficient : false}
                 onClick={() => setApproveDialogOpen(true)}
               >
-                <CheckCircle2 className="w-4 h-4" />
                 Approve Order
               </Button>
             </>
           )}
           {isAdmin && order.status === 'APPROVED' && (
             <Button onClick={() => setInvoicePreviewOpen(true)}>
-              <FileText className="w-4 h-4" />
               Generate GST Invoice
             </Button>
           )}
           {order.invoice_id && (
             <Button onClick={() => navigate(`/invoices/${order.invoice_id}`)}>
-              <FileText className="w-4 h-4" />
               View Invoice ({order.invoice_number})
             </Button>
           )}
@@ -211,7 +201,7 @@ export default function OrderDetail() {
 
       {/* Rejection Notice */}
       {order.status === 'REJECTED' && (
-        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm">
+        <div className="p-4 rounded-md bg-red-50 border border-red-200 text-red-800 text-sm">
           <div className="font-semibold">Order Rejected</div>
           <p className="mt-1">Reason: {order.rejection_reason}</p>
         </div>
@@ -224,37 +214,28 @@ export default function OrderDetail() {
             {stockCheck.items.map((item) => (
               <div
                 key={item.product_id}
-                className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 ${
+                className={`p-3.5 rounded-md border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 ${
                   item.sufficient
                     ? 'bg-emerald-50/60 border-emerald-200'
                     : 'bg-amber-50 border-amber-300'
                 }`}
               >
-                <div className="flex items-start gap-2.5">
-                  {item.sufficient ? (
-                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                  ) : (
-                    <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                  )}
-                  <div>
-                    <div className="font-semibold text-sm text-slate-900">
-                      {item.product_name} ({item.product_code})
-                    </div>
-                    <div className="text-xs text-slate-600 mt-0.5">
-                      On Hand: <strong>{item.on_hand}</strong> · Reserved by Other Orders:{' '}
-                      <strong>{item.reserved_by_others}</strong> · Available:{' '}
-                      <strong>{item.available}</strong> · Requested:{' '}
-                      <strong>{item.requested}</strong>
-                    </div>
+                <div>
+                  <div className="font-semibold text-sm text-slate-900">
+                    {item.product_name} ({item.product_code})
+                  </div>
+                  <div className="text-xs text-slate-600 mt-0.5 tabular-nums">
+                    On Hand: <strong>{item.on_hand}</strong> · Reserved by Other Orders:{' '}
+                    <strong>{item.reserved_by_others}</strong> · Available:{' '}
+                    <strong>{item.available}</strong> · Requested:{' '}
+                    <strong>{item.requested}</strong>
                   </div>
                 </div>
-                <div className="text-sm font-bold">
+                <div className="text-sm font-semibold tabular-nums">
                   {item.sufficient ? (
-                    <span className="text-emerald-700">✓ AVAILABLE</span>
+                    <Badge variant="success">Available</Badge>
                   ) : (
-                    <span className="text-red-700">
-                      ⚠ SHORTAGE: {item.shortage}
-                    </span>
+                    <Badge variant="danger">Shortage: {item.shortage}</Badge>
                   )}
                 </div>
               </div>
@@ -277,7 +258,7 @@ export default function OrderDetail() {
             </div>
             <div className="flex justify-between">
               <dt className="text-slate-500">State / Place of Supply</dt>
-              <dd>{order.customer_state || '—'}</dd>
+              <dd>{order.customer_state || '-'}</dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-slate-500">GSTIN</dt>
@@ -303,7 +284,7 @@ export default function OrderDetail() {
             {order.invoice_number && (
               <div className="flex justify-between">
                 <dt className="text-slate-500">Invoice</dt>
-                <dd className="font-mono font-semibold text-indigo-600">{order.invoice_number}</dd>
+                <dd className="font-mono font-semibold text-brand-600">{order.invoice_number}</dd>
               </div>
             )}
           </dl>
@@ -313,9 +294,9 @@ export default function OrderDetail() {
       {/* Line Items + Tax Totals */}
       <Card title="Order Items & GST Breakdown">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm text-left border-collapse">
+          <table className="w-full text-sm text-left border-collapse tabular-nums">
             <thead>
-              <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+              <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
                 <th className="py-2 pr-4">Product</th>
                 <th className="py-2 px-3 text-right">Qty</th>
                 <th className="py-2 px-3 text-right">Rate</th>
@@ -348,7 +329,7 @@ export default function OrderDetail() {
           </table>
         </div>
 
-        <div className="mt-4 pt-4 border-t border-slate-200 flex justify-end">
+        <div className="mt-4 pt-4 border-t border-slate-200 flex justify-end tabular-nums">
           <dl className="w-full sm:w-72 space-y-1.5 text-sm">
             <div className="flex justify-between">
               <dt className="text-slate-500">Taxable Value</dt>
@@ -372,9 +353,9 @@ export default function OrderDetail() {
                 <dd>{formatCurrency(order.igst_amount)}</dd>
               </div>
             )}
-            <div className="flex justify-between pt-2 border-t border-slate-200 text-base font-bold text-slate-900">
+            <div className="flex justify-between pt-2 border-t border-slate-200 text-base font-semibold text-slate-900">
               <dt>Grand Total</dt>
-              <dd className="text-indigo-600">{formatCurrency(order.grand_total)}</dd>
+              <dd className="text-brand-600">{formatCurrency(order.grand_total)}</dd>
             </div>
           </dl>
         </div>
@@ -503,10 +484,10 @@ export default function OrderDetail() {
         size="lg"
       >
         <div className="space-y-4 text-sm">
-          <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs">
+          <div className="p-3 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-xs">
             Once posted, this GST invoice cannot be deleted. Any future reversal requires cancellation or a credit-note workflow.
           </div>
-          <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-lg">
+          <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-md border border-slate-200">
             <div>
               <div className="text-xs text-slate-500">Bill To</div>
               <div className="font-semibold text-slate-900">{order.customer_name}</div>
@@ -516,23 +497,23 @@ export default function OrderDetail() {
             </div>
             <div className="text-right">
               <div className="text-xs text-slate-500">Place of Supply</div>
-              <div className="font-semibold text-slate-900">{order.customer_state || '—'}</div>
+              <div className="font-semibold text-slate-900">{order.customer_state || '-'}</div>
               <div className="text-xs text-slate-500">Order: {order.order_number}</div>
             </div>
           </div>
-          <div className="divide-y divide-slate-200 border rounded-lg px-3">
+          <div className="divide-y divide-slate-200 border border-slate-200 rounded-md px-3 tabular-nums">
             {order.items.map((item) => (
               <div key={item.id} className="py-2 flex justify-between">
                 <span>
-                  {item.product_name} × {item.quantity} @ {formatCurrency(item.unit_price)}
+                  {item.product_name} x {item.quantity} @ {formatCurrency(item.unit_price)}
                 </span>
                 <span className="font-semibold">{formatCurrency(item.line_total)}</span>
               </div>
             ))}
           </div>
-          <div className="flex justify-between font-bold text-base pt-2">
+          <div className="flex justify-between font-semibold text-base pt-2 tabular-nums">
             <span>Invoice Total (incl. GST)</span>
-            <span className="text-indigo-600">{formatCurrency(order.grand_total)}</span>
+            <span className="text-brand-600">{formatCurrency(order.grand_total)}</span>
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" onClick={() => setInvoicePreviewOpen(false)}>

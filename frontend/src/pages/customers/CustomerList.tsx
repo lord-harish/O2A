@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Eye, Pencil, Plus, TrendingUp, Users } from 'lucide-react';
 import { customerService } from '@/services/customer.service';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -11,6 +10,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorAlert } from '@/components/ui/ErrorAlert';
 import { Modal } from '@/components/ui/Modal';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
@@ -31,7 +31,7 @@ export default function CustomerList() {
   const [viewItem, setViewItem] = useState<Customer | null>(null);
   const [statusTarget, setStatusTarget] = useState<Customer | null>(null);
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['customers', search, typeFilter, statusFilter, page],
     queryFn: () =>
       customerService.getAll({
@@ -71,8 +71,8 @@ export default function CustomerList() {
         </Badge>
       ),
     },
-    { key: 'phone', header: 'Phone', render: (c) => c.phone || '—' },
-    { key: 'city', header: 'City', render: (c) => c.city || '—' },
+    { key: 'phone', header: 'Phone', render: (c) => c.phone || '-' },
+    { key: 'city', header: 'City', render: (c) => c.city || '-' },
     {
       key: 'is_active',
       header: 'Status',
@@ -87,26 +87,24 @@ export default function CustomerList() {
       key: 'actions',
       header: 'Actions',
       render: (c) => (
-        <div className="flex items-center gap-1.5">
-          <Button variant="ghost" size="sm" onClick={() => setViewItem(c)} title="View details">
-            <Eye className="w-4 h-4" />
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="sm" onClick={() => setViewItem(c)}>
+            View
           </Button>
           <Button
             variant="ghost"
             size="sm"
             onClick={() => navigate(`/customers/${c.id}/sales`)}
-            title="Customer sales history"
           >
-            <TrendingUp className="w-4 h-4" />
+            Sales
           </Button>
           {isAdmin && (
             <Button
               variant="ghost"
               size="sm"
               onClick={() => navigate(`/customers/${c.id}/edit`)}
-              title="Edit customer"
             >
-              <Pencil className="w-4 h-4" />
+              Edit
             </Button>
           )}
         </div>
@@ -117,13 +115,12 @@ export default function CustomerList() {
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <Users className="w-6 h-6 text-indigo-600" />
-          <h1 className="text-2xl font-bold text-slate-900">Customers</h1>
+        <div>
+          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">Customers</h1>
+          <p className="text-xs text-slate-500 mt-0.5">Retailer and distributor accounts for GST billing</p>
         </div>
         {isAdmin && (
           <Button onClick={() => navigate('/customers/new')}>
-            <Plus className="w-4 h-4" />
             Add Customer
           </Button>
         )}
@@ -169,19 +166,19 @@ export default function CustomerList() {
       </div>
 
       {error && (
-        <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-          {getApiErrorMessage(error, 'Failed to load customers')}
-        </div>
+        <ErrorAlert
+          message={getApiErrorMessage(error, 'Failed to load customers')}
+          onRetry={() => void refetch()}
+        />
       )}
 
       {!isLoading && items.length === 0 ? (
         <EmptyState
-          icon={Users}
           title="No customers found"
-          description="Try adjusting your search or add your first customer."
+          description="Adjust your search criteria or add your first customer."
           action={
             isAdmin
-              ? { label: '+ Add Customer', onClick: () => navigate('/customers/new') }
+              ? { label: 'Add Customer', onClick: () => navigate('/customers/new') }
               : undefined
           }
         />
@@ -190,7 +187,7 @@ export default function CustomerList() {
           {/* Mobile card list */}
           <div className="grid grid-cols-1 gap-3 md:hidden">
             {items.map((c) => (
-              <div key={c.id} className="bg-white rounded-xl border border-slate-200 p-4 space-y-2">
+              <div key={c.id} className="bg-white rounded-md border border-slate-300/80 p-4 space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="text-xs font-mono text-slate-500">{c.customer_code}</div>
@@ -226,9 +223,9 @@ export default function CustomerList() {
           </div>
 
           {total > 20 && (
-            <div className="flex items-center justify-between text-sm text-slate-600">
+            <div className="flex items-center justify-between text-sm text-slate-600 tabular-nums">
               <span>
-                Showing {(page - 1) * 20 + 1}–{Math.min(page * 20, total)} of {total}
+                Showing {(page - 1) * 20 + 1}-{Math.min(page * 20, total)} of {total}
               </span>
               <div className="flex gap-2">
                 <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
@@ -252,12 +249,12 @@ export default function CustomerList() {
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
             <div><dt className="text-slate-500">Type</dt><dd className="font-medium">{viewItem.type}</dd></div>
             <div><dt className="text-slate-500">Status</dt><dd className="font-medium">{viewItem.is_active ? 'Active' : 'Inactive'}</dd></div>
-            <div><dt className="text-slate-500">Phone</dt><dd className="font-medium">{viewItem.phone || '—'}</dd></div>
-            <div><dt className="text-slate-500">Email</dt><dd className="font-medium">{viewItem.email || '—'}</dd></div>
-            <div className="sm:col-span-2"><dt className="text-slate-500">Address</dt><dd className="font-medium">{viewItem.address || '—'}</dd></div>
-            <div><dt className="text-slate-500">City / State</dt><dd className="font-medium">{[viewItem.city, viewItem.state].filter(Boolean).join(', ') || '—'}</dd></div>
-            <div><dt className="text-slate-500">Pincode</dt><dd className="font-medium">{viewItem.pincode || '—'}</dd></div>
-            <div><dt className="text-slate-500">GSTIN</dt><dd className="font-mono font-medium">{viewItem.gstin || '—'}</dd></div>
+            <div><dt className="text-slate-500">Phone</dt><dd className="font-medium">{viewItem.phone || '-'}</dd></div>
+            <div><dt className="text-slate-500">Email</dt><dd className="font-medium">{viewItem.email || '-'}</dd></div>
+            <div className="sm:col-span-2"><dt className="text-slate-500">Address</dt><dd className="font-medium">{viewItem.address || '-'}</dd></div>
+            <div><dt className="text-slate-500">City / State</dt><dd className="font-medium">{[viewItem.city, viewItem.state].filter(Boolean).join(', ') || '-'}</dd></div>
+            <div><dt className="text-slate-500">Pincode</dt><dd className="font-medium">{viewItem.pincode || '-'}</dd></div>
+            <div><dt className="text-slate-500">GSTIN</dt><dd className="font-mono font-medium">{viewItem.gstin || '-'}</dd></div>
             <div><dt className="text-slate-500">Created</dt><dd className="font-medium">{formatDate(viewItem.created_at)}</dd></div>
           </dl>
         )}

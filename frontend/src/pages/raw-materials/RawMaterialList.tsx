@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, Wheat } from 'lucide-react';
 import { rawMaterialService } from '@/services/rawMaterial.service';
 import { useToast } from '@/contexts/ToastContext';
 import type { RawMaterial } from '@/types';
@@ -9,6 +8,7 @@ import { getApiErrorMessage } from '@/utils/format';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorAlert } from '@/components/ui/ErrorAlert';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
 import { StatusToggle } from '@/components/ui/StatusToggle';
@@ -24,7 +24,7 @@ export default function RawMaterialList() {
   const [page, setPage] = useState(1);
   const [statusTarget, setStatusTarget] = useState<RawMaterial | null>(null);
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['raw-materials', search, statusFilter, page],
     queryFn: () =>
       rawMaterialService.getAll({
@@ -52,9 +52,9 @@ export default function RawMaterialList() {
   const columns: TableColumn<RawMaterial>[] = [
     { key: 'material_code', header: 'Code', render: (m) => <span className="font-mono font-medium text-slate-900">{m.material_code}</span> },
     { key: 'name', header: 'Name' },
-    { key: 'category', header: 'Category', render: (m) => m.category || '—' },
+    { key: 'category', header: 'Category', render: (m) => m.category || '-' },
     { key: 'base_unit', header: 'Base Unit' },
-    { key: 'reorder_level', header: 'Reorder Level', render: (m) => `${m.reorder_level} ${m.base_unit}` },
+    { key: 'reorder_level', header: 'Reorder Level', render: (m) => <span className="tabular-nums">{m.reorder_level} {m.base_unit}</span> },
     {
       key: 'is_active',
       header: 'Status',
@@ -65,7 +65,7 @@ export default function RawMaterialList() {
       header: 'Actions',
       render: (m) => (
         <Button variant="ghost" size="sm" onClick={() => navigate(`/raw-materials/${m.id}/edit`)}>
-          <Pencil className="w-4 h-4" />
+          Edit
         </Button>
       ),
     },
@@ -74,12 +74,11 @@ export default function RawMaterialList() {
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <Wheat className="w-6 h-6 text-indigo-600" />
-          <h1 className="text-2xl font-bold text-slate-900">Raw Materials</h1>
+        <div>
+          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">Raw Materials</h1>
+          <p className="text-xs text-slate-500 mt-0.5">Ingredients, base units, and stock reorder thresholds</p>
         </div>
         <Button onClick={() => navigate('/raw-materials/new')}>
-          <Plus className="w-4 h-4" />
           Add Raw Material
         </Button>
       </div>
@@ -110,17 +109,17 @@ export default function RawMaterialList() {
       </div>
 
       {error && (
-        <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-          {getApiErrorMessage(error, 'Failed to load raw materials')}
-        </div>
+        <ErrorAlert
+          message={getApiErrorMessage(error, 'Failed to load raw materials')}
+          onRetry={() => void refetch()}
+        />
       )}
 
       {!isLoading && items.length === 0 ? (
         <EmptyState
-          icon={Wheat}
           title="No raw materials found"
           description="Add ingredients such as flour, cooking oil, and spices."
-          action={{ label: '+ Add Raw Material', onClick: () => navigate('/raw-materials/new') }}
+          action={{ label: 'Add Raw Material', onClick: () => navigate('/raw-materials/new') }}
         />
       ) : (
         <Table columns={columns} data={items} loading={isLoading} />

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Warehouse } from 'lucide-react';
 import { productService } from '@/services/product.service';
 import { stockService } from '@/services/sales.service';
 import { useAuth } from '@/contexts/AuthContext';
@@ -66,15 +65,14 @@ export default function FinishedStockPage() {
   const summaryCols: TableColumn<FinishedGoodStockSummary>[] = [
     { key: 'product_code', header: 'Code', render: (s) => <span className="font-mono font-medium">{s.product_code}</span> },
     { key: 'product_name', header: 'Product' },
-    { key: 'pack_size', header: 'Pack Size', render: (s) => s.pack_size || '—' },
-    { key: 'on_hand', header: 'On Hand', render: (s) => <span className="font-semibold">{s.on_hand}</span> },
-    { key: 'reserved', header: 'Reserved (Approved/Invoiced)', render: (s) => s.reserved },
+    { key: 'pack_size', header: 'Pack Size', render: (s) => s.pack_size || '-' },
+    { key: 'on_hand', header: 'On Hand', className: 'text-right', render: (s) => <span className="font-semibold">{s.on_hand}</span> },
+    { key: 'reserved', header: 'Reserved (Orders)', className: 'text-right', render: (s) => s.reserved },
     {
       key: 'available',
-      header: 'Available to Promise',
-      render: (s) => (
-        <Badge variant={s.available > 0 ? 'success' : 'danger'}>{s.available}</Badge>
-      ),
+      header: 'Available',
+      className: 'text-right',
+      render: (s) => <Badge variant={s.available > 0 ? 'success' : 'danger'}>{s.available}</Badge>,
     },
   ];
 
@@ -83,34 +81,30 @@ export default function FinishedStockPage() {
     {
       key: 'movement_type',
       header: 'Type',
-      render: (m) => (
-        <Badge variant={m.quantity < 0 ? 'warning' : 'success'}>{m.movement_type}</Badge>
-      ),
+      render: (m) => <Badge variant={m.quantity < 0 ? 'warning' : 'success'}>{m.movement_type}</Badge>,
     },
     {
       key: 'quantity',
       header: 'Quantity',
+      className: 'text-right',
       render: (m) => (
-        <span className={`font-mono font-semibold ${m.quantity < 0 ? 'text-red-600' : 'text-emerald-600'}`}>
+        <span className={`font-mono font-semibold ${m.quantity < 0 ? 'text-red-700' : 'text-emerald-800'}`}>
           {m.quantity > 0 ? `+${m.quantity}` : m.quantity} {m.unit}
         </span>
       ),
     },
-    { key: 'source_type', header: 'Source', render: (m) => m.source_type || '—' },
-    { key: 'notes', header: 'Notes', render: (m) => m.notes || '—' },
+    { key: 'source_type', header: 'Source', render: (m) => m.source_type || '-' },
+    { key: 'notes', header: 'Notes', render: (m) => m.notes || '-' },
   ];
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <Warehouse className="w-6 h-6 text-indigo-600" />
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">Finished Goods Stock Ledger</h1>
-            <p className="text-xs text-slate-500">
-              Balances are derived strictly from traceable stock movements (never overwritten)
-            </p>
-          </div>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-300/80">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">Finished Goods Stock Ledger</h1>
+          <p className="text-xs text-slate-600 mt-0.5">
+            Balances are calculated exclusively from traceable ledger movements
+          </p>
         </div>
         {isAdmin && (
           <Button
@@ -120,19 +114,18 @@ export default function FinishedStockPage() {
               setModalOpen(true);
             }}
           >
-            <Plus className="w-4 h-4" />
-            Record Stock Movement
+            + Record Stock Movement
           </Button>
         )}
       </div>
 
       <div className="space-y-2">
-        <h2 className="text-base font-semibold text-slate-900">Current Finished Goods Balances</h2>
+        <h2 className="text-sm font-semibold text-slate-900 uppercase tracking-wide">Current Finished Goods Balances</h2>
         <Table columns={summaryCols} data={stockList ?? []} loading={loadingStock} rowKey={(r) => r.product_id} />
       </div>
 
       <div className="space-y-2">
-        <h2 className="text-base font-semibold text-slate-900">Recent Stock Movements</h2>
+        <h2 className="text-sm font-semibold text-slate-900 uppercase tracking-wide">Recent Stock Movements</h2>
         <Table
           columns={movementCols}
           data={movementsData?.items ?? []}
@@ -161,7 +154,7 @@ export default function FinishedStockPage() {
             onChange={(e) => setProductId(e.target.value)}
             options={(productsData?.items ?? []).map((p) => ({
               value: p.id,
-              label: `${p.product_code} — ${p.name} (${p.pack_size || ''})`,
+              label: `${p.product_code} - ${p.name} (${p.pack_size || ''})`,
             }))}
           />
           <Select
