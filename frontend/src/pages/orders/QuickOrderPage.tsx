@@ -172,12 +172,7 @@ export default function QuickOrderPage() {
           />
 
           {loadingCustomers ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <CardSkeleton />
-              <CardSkeleton />
-              <CardSkeleton />
-              <CardSkeleton />
-            </div>
+            <CardSkeleton />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {customers.map((c) => {
@@ -251,11 +246,7 @@ export default function QuickOrderPage() {
           />
 
           {loadingProducts ? (
-            <div className="space-y-3">
-              <CardSkeleton />
-              <CardSkeleton />
-              <CardSkeleton />
-            </div>
+            <CardSkeleton />
           ) : (
             <div className="space-y-3">
               {products.map((p: Product) => {
