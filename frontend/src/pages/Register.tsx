@@ -9,6 +9,8 @@ import { registerSchema } from '@/utils/validation';
 import { getApiErrorMessage } from '@/utils/format';
 import { Button } from '@/components/ui/Button';
 import { EyeIcon, EyeOffIcon } from '@/components/ui/Icons';
+import './Login.css';
+import './LoginPremium.css';
 
 type RegisterFormValues = z.infer<typeof registerSchema>;
 
@@ -94,219 +96,158 @@ export default function Register() {
   };
 
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 p-1 rounded bg-slate-100 border border-slate-200">
-        <Link
-          to="/login"
-          className="text-center py-1.5 text-xs font-medium uppercase tracking-wide rounded text-slate-600 hover:text-slate-900"
-        >
-          Sign In
-        </Link>
-        <Link
-          to="/signup"
-          className="text-center py-1.5 text-xs font-semibold uppercase tracking-wide rounded bg-white text-brand-700 border border-slate-300"
-        >
-          Create Account
-        </Link>
-      </div>
+    <div className="o2a-login-card o2a-register-card">
+      <div className="o2a-login-card2">
+        <div className="o2a-register-surface">
+          <nav className="o2a-auth-tabs" aria-label="Authentication">
+            <Link to="/login" className="o2a-auth-tab">
+              Sign in
+            </Link>
+            <Link to="/signup" className="o2a-auth-tab o2a-auth-tab--active" aria-current="page">
+              Create account
+            </Link>
+          </nav>
 
-      <div>
-        <h2 className="text-lg font-bold text-slate-900">Create O2A Account</h2>
-        <p className="text-xs text-slate-500 mt-0.5">
-          Register an employee account for system access
-        </p>
-      </div>
-
-      {serverError && (
-        <div role="alert" className="p-3 rounded bg-red-50 border border-red-300 text-red-800 text-xs font-medium">
-          {serverError}
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
-        <div>
-          <label htmlFor="name" className="block text-xs font-semibold text-slate-700 uppercase tracking-wide mb-1">
-            Full Name *
-          </label>
-          <input
-            id="name"
-            type="text"
-            autoComplete="name"
-            placeholder="Karthik Subramanian"
-            className={`w-full rounded border px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-colors ${
-              errors.name
-                ? 'border-red-400 focus:border-red-600 focus:ring-red-100'
-                : 'border-slate-300 focus:border-brand-600 focus:ring-brand-100'
-            }`}
-            {...register('name')}
-          />
-          {errors.name?.message && (
-            <p className="mt-1 text-xs text-red-700">{errors.name.message}</p>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label htmlFor="reg-email" className="block text-xs font-semibold text-slate-700 uppercase tracking-wide mb-1">
-              Work Email *
-            </label>
-            <input
-              id="reg-email"
-              type="email"
-              autoComplete="email"
-              placeholder="name@company.com"
-              className={`w-full rounded border px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-colors ${
-                errors.email
-                  ? 'border-red-400 focus:border-red-600 focus:ring-red-100'
-                  : 'border-slate-300 focus:border-brand-600 focus:ring-brand-100'
-              }`}
-              {...register('email')}
-            />
-            {errors.email?.message && (
-              <p className="mt-1 text-xs text-red-700">{errors.email.message}</p>
-            )}
+          <div className="o2a-login-intro o2a-register-intro">
+            <p className="o2a-login-kicker">Secure workspace</p>
+            <h1 className="o2a-login-heading">Create your account</h1>
+            <p className="o2a-login-subtitle">Set up your O2A workspace access in a few details.</p>
           </div>
 
-          <div>
-            <label htmlFor="phone" className="block text-xs font-semibold text-slate-700 uppercase tracking-wide mb-1">
-              Phone (Optional)
-            </label>
-            <input
-              id="phone"
-              type="tel"
-              autoComplete="tel"
-              placeholder="9876543210"
-              className={`w-full rounded border px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-colors ${
-                errors.phone
-                  ? 'border-red-400 focus:border-red-600 focus:ring-red-100'
-                  : 'border-slate-300 focus:border-brand-600 focus:ring-brand-100'
-              }`}
-              {...register('phone')}
-            />
-            {errors.phone?.message && (
-              <p className="mt-1 text-xs text-red-700">{errors.phone.message}</p>
-            )}
-          </div>
-        </div>
-
-        <div>
-          <label htmlFor="reg-password" className="block text-xs font-semibold text-slate-700 uppercase tracking-wide mb-1">
-            Password *
-          </label>
-          <div className="relative">
-            <input
-              id="reg-password"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="new-password"
-              placeholder="Minimum 6 characters"
-              className={`w-full rounded border pl-3 pr-10 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-colors ${
-                errors.password
-                  ? 'border-red-400 focus:border-red-600 focus:ring-red-100'
-                  : 'border-slate-300 focus:border-brand-600 focus:ring-brand-100'
-              }`}
-              {...register('password')}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-800"
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-            >
-              {showPassword ? <EyeOffIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
-            </button>
-          </div>
-          {passwordVal && (
-            <div className="mt-2 space-y-1">
-              <div className="grid grid-cols-4 gap-1.5">
-                {[1, 2, 3, 4].map((step) => (
-                  <div
-                    key={step}
-                    className={`h-1 rounded ${
-                      step <= strength.score ? strength.color : 'bg-slate-200'
-                    }`}
-                  />
-                ))}
-              </div>
-              <p className="text-[11px] text-slate-500">
-                Password strength: <span className="font-medium text-slate-700">{strength.label}</span>
-              </p>
+          {serverError && (
+            <div role="alert" className="o2a-auth-alert">
+              {serverError}
             </div>
           )}
-          {errors.password?.message && (
-            <p className="mt-1 text-xs text-red-700">{errors.password.message}</p>
-          )}
-        </div>
 
-        <div>
-          <label htmlFor="confirmPassword" className="block text-xs font-semibold text-slate-700 uppercase tracking-wide mb-1">
-            Confirm Password *
-          </label>
-          <div className="relative">
-            <input
-              id="confirmPassword"
-              type={showConfirm ? 'text' : 'password'}
-              autoComplete="new-password"
-              placeholder="Re-enter password"
-              className={`w-full rounded border pl-3 pr-10 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-colors ${
-                errors.confirmPassword
-                  ? 'border-red-400 focus:border-red-600 focus:ring-red-100'
-                  : 'border-slate-300 focus:border-brand-600 focus:ring-brand-100'
-              }`}
-              {...register('confirmPassword')}
-            />
-            <button
-              type="button"
-              onClick={() => setShowConfirm((prev) => !prev)}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-800"
-              aria-label={showConfirm ? 'Hide password' : 'Show password'}
-            >
-              {showConfirm ? <EyeOffIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
-            </button>
-          </div>
-          {errors.confirmPassword?.message && (
-            <p className="mt-1 text-xs text-red-700">{errors.confirmPassword.message}</p>
-          )}
-        </div>
+          <form onSubmit={handleSubmit(onSubmit)} className="o2a-register-form" noValidate>
+            <div>
+              <label htmlFor="name" className="o2a-login-label">Full name</label>
+              <input
+                id="name"
+                type="text"
+                autoComplete="name"
+                placeholder="Karthik Subramanian"
+                className={`o2a-auth-input ${errors.name ? 'o2a-auth-input--error' : ''}`}
+                {...register('name')}
+              />
+              {errors.name?.message && <p className="o2a-auth-error">{errors.name.message}</p>}
+            </div>
 
-        <div className="rounded bg-slate-100 border border-slate-200 p-2.5 text-[11px] text-slate-700">
-          New registrations receive standard <strong>SALESMAN</strong> permissions. Role upgrades are assigned in User Management.
-        </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="reg-email" className="o2a-login-label">Work email</label>
+                <input
+                  id="reg-email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="name@company.com"
+                  className={`o2a-auth-input ${errors.email ? 'o2a-auth-input--error' : ''}`}
+                  {...register('email')}
+                />
+                {errors.email?.message && <p className="o2a-auth-error">{errors.email.message}</p>}
+              </div>
 
-        <Button
-          type="submit"
-          loading={isSubmitting}
-          disabled={googleLoading}
-          className="w-full"
-        >
-          Create Account
-        </Button>
-      </form>
+              <div>
+                <label htmlFor="phone" className="o2a-login-label">Phone <span>(optional)</span></label>
+                <input
+                  id="phone"
+                  type="tel"
+                  autoComplete="tel"
+                  placeholder="9876543210"
+                  className={`o2a-auth-input ${errors.phone ? 'o2a-auth-input--error' : ''}`}
+                  {...register('phone')}
+                />
+                {errors.phone?.message && <p className="o2a-auth-error">{errors.phone.message}</p>}
+              </div>
+            </div>
 
-      <div className="relative">
-        <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-slate-200" />
-        </div>
-        <div className="relative flex justify-center text-[11px] uppercase">
-          <span className="bg-white px-2.5 text-slate-400">or</span>
+            <div>
+              <label htmlFor="reg-password" className="o2a-login-label">Password</label>
+              <div className="o2a-auth-password-field">
+                <input
+                  id="reg-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  placeholder="Minimum 6 characters"
+                  className={`o2a-auth-input o2a-auth-input--password ${errors.password ? 'o2a-auth-input--error' : ''}`}
+                  {...register('password')}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="o2a-auth-eye-btn"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOffIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
+                </button>
+              </div>
+              {passwordVal && (
+                <div className="o2a-password-strength">
+                  <div className="grid grid-cols-4 gap-1.5" aria-label={`Password strength: ${strength.label}`}>
+                    {[1, 2, 3, 4].map((step) => (
+                      <div key={step} className={`h-1 rounded ${step <= strength.score ? strength.color : 'bg-slate-200'}`} />
+                    ))}
+                  </div>
+                  <p>Password strength: <span>{strength.label}</span></p>
+                </div>
+              )}
+              {errors.password?.message && <p className="o2a-auth-error">{errors.password.message}</p>}
+            </div>
+
+            <div>
+              <label htmlFor="confirmPassword" className="o2a-login-label">Confirm password</label>
+              <div className="o2a-auth-password-field">
+                <input
+                  id="confirmPassword"
+                  type={showConfirm ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  placeholder="Re-enter password"
+                  className={`o2a-auth-input o2a-auth-input--password ${errors.confirmPassword ? 'o2a-auth-input--error' : ''}`}
+                  {...register('confirmPassword')}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirm((prev) => !prev)}
+                  className="o2a-auth-eye-btn"
+                  aria-label={showConfirm ? 'Hide password' : 'Show password'}
+                >
+                  {showConfirm ? <EyeOffIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
+                </button>
+              </div>
+              {errors.confirmPassword?.message && <p className="o2a-auth-error">{errors.confirmPassword.message}</p>}
+            </div>
+
+            <div className="o2a-register-notice">
+              New registrations receive standard <strong>SALESMAN</strong> permissions. Role upgrades are assigned in User Management.
+            </div>
+
+            <Button type="submit" size="lg" loading={isSubmitting} disabled={googleLoading} className="o2a-auth-action w-full">
+              Create account
+            </Button>
+          </form>
+
+          <div className="o2a-auth-divider"><span>or continue with</span></div>
+
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            loading={googleLoading}
+            disabled={isSubmitting}
+            onClick={() => void handleGoogleSignUp()}
+            className="o2a-auth-google-button w-full"
+          >
+            <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+            </svg>
+            Sign up with Google
+          </Button>
         </div>
       </div>
-
-      <Button
-        type="button"
-        variant="secondary"
-        loading={googleLoading}
-        disabled={isSubmitting}
-        onClick={() => void handleGoogleSignUp()}
-        className="w-full"
-      >
-        <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
-          <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
-          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
-          <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
-          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
-        </svg>
-        Sign up with Google
-      </Button>
     </div>
   );
 }

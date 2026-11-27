@@ -10,6 +10,9 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorAlert } from '@/components/ui/ErrorAlert';
+import { FilterBar } from '@/components/ui/FilterBar';
+import { LayersIcon, PlusIcon } from '@/components/ui/Icons';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
 import { StatusToggle } from '@/components/ui/StatusToggle';
@@ -79,17 +82,19 @@ export default function BomList() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">Bills of Materials (BOM)</h1>
-          <p className="text-xs text-slate-500 mt-0.5">Standard production recipes linking materials and expected yield</p>
-        </div>
-        <Button onClick={() => navigate('/bom/new')}>
-          Create BOM
-        </Button>
-      </div>
+      <PageHeader
+        title="Bills of Materials (BOM)"
+        subtitle="Standard production recipes linking materials and expected yield"
+        breadcrumbs={[{ label: 'Production' }, { label: 'BOM Master' }]}
+        actions={
+          <Button onClick={() => navigate('/bom/new')}>
+            <PlusIcon className="w-4 h-4" />
+            Create BOM
+          </Button>
+        }
+      />
 
-      <div className="flex flex-wrap gap-3 items-center">
+      <FilterBar label="Filter">
         <SearchInput value={search} onChange={setSearch} placeholder="Search by product or BOM code..." />
         <div className="w-40">
           <Select
@@ -102,7 +107,7 @@ export default function BomList() {
             ]}
           />
         </div>
-      </div>
+      </FilterBar>
 
       {error && (
         <ErrorAlert
@@ -113,6 +118,7 @@ export default function BomList() {
 
       {!isLoading && items.length === 0 ? (
         <EmptyState
+          icon={<LayersIcon className="w-5 h-5" />}
           title="No BOMs configured"
           description="Create a standard recipe linking raw materials and packaging to a finished product."
           action={{ label: 'Create BOM', onClick: () => navigate('/bom/new') }}

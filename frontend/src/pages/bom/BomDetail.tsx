@@ -7,10 +7,12 @@ import type { BOMItem } from '@/types';
 import { formatDateTime, getApiErrorMessage } from '@/utils/format';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { DetailSection } from '@/components/ui/DetailSection';
 import { ErrorAlert } from '@/components/ui/ErrorAlert';
-import { ChevronLeftIcon } from '@/components/ui/Icons';
+import { LayersIcon } from '@/components/ui/Icons';
+import { MetricCard } from '@/components/ui/MetricCard';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { DetailSkeleton } from '@/components/ui/Skeleton';
 import { Table, type TableColumn } from '@/components/ui/Table';
 
@@ -71,82 +73,76 @@ export default function BomDetail() {
         </Badge>
       ),
     },
-    { key: 'material_name', header: 'Material', render: (item) => item.material_name || item.material_id },
-    { key: 'quantity', header: 'Quantity', render: (item) => <span className="font-medium tabular-nums">{item.quantity}</span> },
+    { key: 'material_name', header: 'Material', render: (item) => <span className="font-medium text-slate-900">{item.material_name || item.material_id}</span> },
+    { key: 'quantity', header: 'Standard Quantity / Batch', className: 'text-right', render: (item) => <span className="font-semibold">{item.quantity}</span> },
     { key: 'unit', header: 'Unit' },
   ];
 
   return (
     <div className="space-y-5 max-w-4xl">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={() => navigate('/bom')}>
-            <ChevronLeftIcon className="w-4 h-4" />
-            Back
-          </Button>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
-                {bom.product_name || 'BOM'}
-              </h1>
-              <Badge variant="info">v{bom.version}</Badge>
-              <Badge variant={bom.is_active ? 'success' : 'default'}>
-                {bom.is_active ? 'Active' : 'Inactive'}
-              </Badge>
-            </div>
-            <p className="text-xs font-mono text-slate-500 mt-0.5">{bom.bom_code}</p>
+      <PageHeader
+        title={`${bom.product_name || 'BOM'} (${bom.bom_code})`}
+        subtitle={`Standard recipe specification | Last updated ${formatDateTime(bom.updated_at)}`}
+        breadcrumbs={[
+          { label: 'Production', to: '/bom' },
+          { label: 'BOM Master', to: '/bom' },
+          { label: bom.bom_code },
+        ]}
+        backTo="/bom"
+        badge={
+          <div className="flex items-center gap-1.5">
+            <Badge variant="info">v{bom.version}</Badge>
+            <Badge dot variant={bom.is_active ? 'success' : 'default'}>
+              {bom.is_active ? 'Active' : 'Inactive'}
+            </Badge>
           </div>
-        </div>
+        }
+        actions={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => navigate(`/bom/${bom.id}/edit`)}>
+              Edit
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={versionMutation.isPending}
+              onClick={() => versionMutation.mutate()}
+            >
+              New Version
+            </Button>
+            <Button
+              variant={bom.is_active ? 'danger' : 'primary'}
+              size="sm"
+              onClick={() => setConfirmStatus(true)}
+            >
+              {bom.is_active ? 'Deactivate' : 'Activate'}
+            </Button>
+          </>
+        }
+      />
 
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="sm" onClick={() => navigate(`/bom/${bom.id}/edit`)}>
-            Edit
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            loading={versionMutation.isPending}
-            onClick={() => versionMutation.mutate()}
-          >
-            New Version
-          </Button>
-          <Button
-            variant={bom.is_active ? 'danger' : 'primary'}
-            size="sm"
-            onClick={() => setConfirmStatus(true)}
-          >
-            {bom.is_active ? 'Deactivate' : 'Activate'}
-          </Button>
-        </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <MetricCard label="Batch Size" value={`${bom.batch_size} ${bom.batch_unit}`} tone="brand" icon={<LayersIcon className="w-4 h-4" />} />
+        <MetricCard label="Expected Output" value={`${bom.expected_output} ${bom.output_unit}`} tone="success" />
+        <MetricCard label="Recipe Version" value={`v${bom.version}`} tone="neutral" />
+        <MetricCard label="Ingredients" value={`${bom.items.length} items`} tone="neutral" />
       </div>
 
-      <Card title="Recipe Summary">
-        <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
-          <div>
-            <dt className="text-slate-500">Batch Size</dt>
-            <dd className="font-semibold text-slate-900 mt-0.5">
-              {bom.batch_size} {bom.batch_unit}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">Expected Output</dt>
-            <dd className="font-semibold text-slate-900 mt-0.5">
-              {bom.expected_output} {bom.output_unit}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">Version</dt>
-            <dd className="font-semibold text-slate-900 mt-0.5">Version {bom.version}</dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">Last Updated</dt>
-            <dd className="font-medium text-slate-700 mt-0.5">{formatDateTime(bom.updated_at)}</dd>
-          </div>
-        </dl>
-      </Card>
+      <DetailSection
+        title="Recipe Summary"
+        columns={2}
+        fields={[
+          { label: 'BOM Code', value: bom.bom_code, mono: true },
+          { label: 'Finished Product', value: bom.product_name || '-' },
+          { label: 'Batch Size', value: `${bom.batch_size} ${bom.batch_unit}` },
+          { label: 'Expected Output', value: `${bom.expected_output} ${bom.output_unit}` },
+        ]}
+      />
 
       <div className="space-y-2">
-        <h2 className="text-base font-semibold text-slate-900">BOM Ingredients & Packaging</h2>
+        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+          BOM Ingredients & Packaging
+        </h2>
         <Table columns={columns} data={bom.items} />
       </div>
 

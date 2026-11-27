@@ -3,10 +3,12 @@ import { useQuery } from '@tanstack/react-query';
 import { dispatchService } from '@/services/sales.service';
 import type { Dispatch } from '@/types';
 import { formatDate, getApiErrorMessage } from '@/utils/format';
+import { OrderStatusBadge } from '@/components/sales/OrderStatusBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorAlert } from '@/components/ui/ErrorAlert';
+import { TruckIcon } from '@/components/ui/Icons';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { Table, type TableColumn } from '@/components/ui/Table';
-import { OrderStatusBadge } from '@/components/sales/OrderStatusBadge';
 
 export default function DispatchList() {
   const navigate = useNavigate();
@@ -37,11 +39,12 @@ export default function DispatchList() {
         </button>
       ),
     },
-    { key: 'customer_name', header: 'Customer', render: (d) => d.customer_name || '-' },
+    { key: 'customer_name', header: 'Customer', render: (d) => <span className="font-medium text-slate-900">{d.customer_name || '-'}</span> },
     { key: 'dispatch_date', header: 'Dispatch Date', render: (d) => formatDate(d.dispatch_date) },
     {
       key: 'items',
       header: 'Dispatched Qty',
+      sortable: false,
       render: (d) =>
         d.items.map((i) => `${i.product_name || i.product_code}: ${i.quantity}`).join(', '),
     },
@@ -54,12 +57,11 @@ export default function DispatchList() {
 
   return (
     <div className="space-y-5">
-      <div className="pb-4 border-b border-slate-300/80">
-        <h1 className="text-xl font-bold text-slate-900">Dispatches</h1>
-        <p className="text-xs text-slate-600 mt-0.5">
-          Dispatch records linked to posted GST invoices and finished goods stock issues
-        </p>
-      </div>
+      <PageHeader
+        title="Dispatches"
+        subtitle="Dispatch records linked to posted GST invoices and finished goods stock issues"
+        breadcrumbs={[{ label: 'Sales' }, { label: 'Dispatches' }]}
+      />
 
       {error && (
         <ErrorAlert
@@ -71,8 +73,10 @@ export default function DispatchList() {
 
       {!isLoading && items.length === 0 ? (
         <EmptyState
+          icon={<TruckIcon className="w-5 h-5" />}
           title="No dispatches recorded"
           description="Open a posted GST invoice and select Create Dispatch to ship goods and update finished stock."
+          action={{ label: 'View Invoices', onClick: () => navigate('/invoices') }}
         />
       ) : (
         <Table columns={columns} data={items} loading={isLoading} />

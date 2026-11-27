@@ -9,9 +9,9 @@ import { useToast } from '@/contexts/ToastContext';
 import { customerSchema } from '@/utils/validation';
 import { getApiErrorMessage } from '@/utils/format';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { ChevronLeftIcon } from '@/components/ui/Icons';
+import { FormSection } from '@/components/ui/FormSection';
 import { Input } from '@/components/ui/Input';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { Select } from '@/components/ui/Select';
 import { FormSkeleton } from '@/components/ui/Skeleton';
 
@@ -99,17 +99,18 @@ export default function CustomerForm() {
 
   return (
     <div className="space-y-5 max-w-3xl">
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="sm" onClick={() => navigate('/customers')}>
-          <ChevronLeftIcon className="w-4 h-4" />
-          Back
-        </Button>
-        <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
-          {isEdit ? 'Edit Customer' : 'Add Customer'}
-        </h1>
-      </div>
+      <PageHeader
+        title={isEdit ? 'Edit Customer' : 'Add Customer'}
+        subtitle="Customer contact, address, and GST registration details"
+        breadcrumbs={[
+          { label: 'Sales' },
+          { label: 'Customers', to: '/customers' },
+          { label: isEdit ? 'Edit' : 'New Customer' },
+        ]}
+        backTo="/customers"
+      />
 
-      <Card>
+      <FormSection step={1} title="Customer Profile & GST Details">
         <form onSubmit={handleSubmit((v) => mutation.mutate(v))} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
@@ -179,7 +180,7 @@ export default function CustomerForm() {
             </Button>
           </div>
         </form>
-      </Card>
+      </FormSection>
     </div>
   );
 }

@@ -10,18 +10,22 @@ const STATUS_MAP: Record<
   APPROVED: { label: 'Approved', variant: 'info' },
   REJECTED: { label: 'Rejected', variant: 'danger' },
   INVOICED: { label: 'Invoiced', variant: 'info' },
-  PARTIALLY_DISPATCHED: { label: 'Partially Dispatched', variant: 'warning' },
+  PARTIALLY_DISPATCHED: { label: 'Partial Dispatch', variant: 'warning' },
   DISPATCHED: { label: 'Dispatched', variant: 'success' },
   CANCELLED: { label: 'Cancelled', variant: 'danger' },
   POSTED: { label: 'Posted', variant: 'success' },
   CREDITED: { label: 'Credited', variant: 'info' },
   UNPAID: { label: 'Unpaid', variant: 'warning' },
-  PARTIALLY_PAID: { label: 'Partially Paid', variant: 'warning' },
+  PARTIALLY_PAID: { label: 'Partial Payment', variant: 'warning' },
   PAID: { label: 'Paid', variant: 'success' },
   OVERDUE: { label: 'Overdue', variant: 'danger' },
 };
 
 export function OrderStatusBadge({ status }: { status: string }) {
   const cfg = STATUS_MAP[status] ?? { label: status, variant: 'default' as const };
-  return <Badge variant={cfg.variant}>{cfg.label}</Badge>;
+  return (
+    <Badge variant={cfg.variant} dot>
+      {cfg.label}
+    </Badge>
+  );
 }

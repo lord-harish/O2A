@@ -9,6 +9,9 @@ import { formatCurrency, formatDate, getApiErrorMessage } from '@/utils/format';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ErrorAlert } from '@/components/ui/ErrorAlert';
+import { FilterBar } from '@/components/ui/FilterBar';
+import { PlusIcon } from '@/components/ui/Icons';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { Select } from '@/components/ui/Select';
 import { Table, type TableColumn } from '@/components/ui/Table';
 
@@ -47,13 +50,17 @@ export default function PaymentList() {
       key: 'payment_number',
       header: 'Payment #',
       render: (p) => (
-        <Link to={`/payments/${p.id}`} className="font-mono font-semibold text-brand-600 hover:underline">
+        <Link
+          to={`/payments/${p.id}`}
+          onClick={(e) => e.stopPropagation()}
+          className="font-mono font-semibold text-brand-600 hover:underline"
+        >
           {p.payment_number}
         </Link>
       ),
     },
     { key: 'payment_date', header: 'Date', render: (p) => formatDate(p.payment_date) },
-    { key: 'customer_name', header: 'Customer', render: (p) => p.customer_name || '-' },
+    { key: 'customer_name', header: 'Customer', render: (p) => <span className="font-medium text-slate-900">{p.customer_name || '-'}</span> },
     { key: 'payment_method', header: 'Method', render: (p) => <Badge variant="info">{p.payment_method}</Badge> },
     { key: 'reference_number', header: 'Ref #', render: (p) => <span className="font-mono text-xs">{p.reference_number || '-'}</span> },
     {
@@ -79,6 +86,7 @@ export default function PaymentList() {
       header: 'Status',
       render: (p) => (
         <Badge
+          dot
           variant={p.status === 'POSTED' ? 'success' : p.status === 'CANCELLED' ? 'danger' : 'warning'}
         >
           {p.status}
@@ -88,8 +96,10 @@ export default function PaymentList() {
     {
       key: 'actions',
       header: 'Actions',
+      sortable: false,
+      className: 'text-right',
       render: (p) => (
-        <div className="flex items-center gap-2">
+        <div className="inline-flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
           <Button size="sm" variant="secondary" onClick={() => navigate(`/payments/${p.id}`)}>
             View
           </Button>
@@ -109,27 +119,27 @@ export default function PaymentList() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-300/80">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">Payments and Receipts</h1>
-          <p className="text-xs text-slate-600 mt-0.5">
-            Customer collections, multi-invoice allocations, and unallocated advances
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="secondary" onClick={() => navigate('/receivables')}>
-            Receivables and Ageing
-          </Button>
-          {isAdmin && (
-            <Button onClick={() => navigate('/payments/new')}>
-              + Record Payment
+      <PageHeader
+        title="Payments and Receipts"
+        subtitle="Customer collections, multi-invoice allocations, and unallocated advances"
+        breadcrumbs={[{ label: 'Sales' }, { label: 'Payments' }]}
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => navigate('/receivables')}>
+              Receivables & Ageing
             </Button>
-          )}
-        </div>
-      </div>
+            {isAdmin && (
+              <Button onClick={() => navigate('/payments/new')}>
+                <PlusIcon className="w-4 h-4" />
+                Record Payment
+              </Button>
+            )}
+          </>
+        }
+      />
 
-      <div className="flex flex-wrap items-center gap-4">
-        <div className="w-48">
+      <FilterBar label="Filter">
+        <div className="w-44">
           <Select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -141,7 +151,7 @@ export default function PaymentList() {
             ]}
           />
         </div>
-        <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+        <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
           <input
             type="checkbox"
             checked={unallocatedOnly}
@@ -150,7 +160,7 @@ export default function PaymentList() {
           />
           Unallocated Payments Only
         </label>
-      </div>
+      </FilterBar>
 
       {error ? (
         <ErrorAlert
@@ -163,6 +173,7 @@ export default function PaymentList() {
           columns={columns}
           data={data?.items ?? []}
           loading={isLoading}
+          onRowClick={(p) => navigate(`/payments/${p.id}`)}
           emptyMessage="No customer payments recorded yet."
         />
       )}

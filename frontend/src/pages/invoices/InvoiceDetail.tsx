@@ -1,25 +1,36 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { dispatchService, invoiceService } from '@/services/sales.service';
 import { creditNoteService } from '@/services/finance.service';
 import { auditLogService } from '@/services/dashboard.service';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
-import { formatCurrency, formatDate, getApiErrorMessage } from '@/utils/format';
+import { formatCurrency, formatDate, formatDateTime, getApiErrorMessage } from '@/utils/format';
+import { OrderStatusBadge } from '@/components/sales/OrderStatusBadge';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { DetailSection } from '@/components/ui/DetailSection';
 import { ErrorAlert } from '@/components/ui/ErrorAlert';
-import { ChevronLeftIcon, DownloadIcon } from '@/components/ui/Icons';
+import {
+  CheckCircleIcon,
+  ClockIcon,
+  CreditCardIcon,
+  DownloadIcon,
+  FileTextIcon,
+  TruckIcon,
+} from '@/components/ui/Icons';
 import { Input } from '@/components/ui/Input';
+import { MetricCard } from '@/components/ui/MetricCard';
 import { Modal } from '@/components/ui/Modal';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { DetailSkeleton } from '@/components/ui/Skeleton';
-import { OrderStatusBadge } from '@/components/sales/OrderStatusBadge';
+import { SummaryPanel } from '@/components/ui/SummaryPanel';
+import { Timeline } from '@/components/ui/Timeline';
 
 export default function InvoiceDetail() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
   const { hasRole } = useAuth();
@@ -145,161 +156,227 @@ export default function InvoiceDetail() {
     `GST Invoice ${invoice.invoice_number} (${formatCurrency(invoice.grand_total)}) from O2A: ${shareUrl}`
   )}`;
   const hasRemainingToDispatch = invoice.items.some((i) => i.remaining_quantity > 0);
+  const totalQty = invoice.items.reduce((sum, i) => sum + i.quantity, 0);
+  const totalDispatched = invoice.items.reduce((sum, i) => sum + i.dispatched_quantity, 0);
 
   return (
     <div className="space-y-5 max-w-5xl">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={() => navigate('/invoices')}>
-            <ChevronLeftIcon className="w-4 h-4" />
-            Back
-          </Button>
-          <div>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-xl font-semibold text-slate-900 font-mono">
-                {invoice.invoice_number}
-              </h1>
-              <OrderStatusBadge status={invoice.status} />
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Date: {formatDate(invoice.invoice_date)} · Order: {invoice.order_number} · Place of Supply: {invoice.place_of_supply}
-            </p>
+      <PageHeader
+        title={invoice.invoice_number}
+        subtitle={`Customer: ${invoice.customer_name} | Order: ${invoice.order_number || '-'} | Place of Supply: ${invoice.place_of_supply}`}
+        breadcrumbs={[
+          { label: 'Sales', to: '/invoices' },
+          { label: 'Invoices', to: '/invoices' },
+          { label: invoice.invoice_number },
+        ]}
+        backTo="/invoices"
+        badge={
+          <div className="flex items-center gap-1.5">
+            <OrderStatusBadge status={invoice.status} />
+            <OrderStatusBadge status={invoice.payment_status} />
           </div>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => void handleDownloadPdf()}>
-            <DownloadIcon className="w-4 h-4" />
-            Download PDF
-          </Button>
-          <Button variant="secondary" onClick={() => setShareModalOpen(true)}>
-            Share
-          </Button>
-          {isAdmin && invoice.status === 'POSTED' && hasRemainingToDispatch && (
-            <Button onClick={() => setDispatchModalOpen(true)}>
-              Create Dispatch
+        }
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => void handleDownloadPdf()}>
+              <DownloadIcon className="w-4 h-4" />
+              Download PDF
             </Button>
-          )}
-          {isAdmin && invoice.status === 'POSTED' && (
-            <>
-              <Button variant="secondary" onClick={() => setCnModalOpen(true)}>
-                Issue Credit Note
+            <Button variant="secondary" onClick={() => setShareModalOpen(true)}>
+              Share Link
+            </Button>
+            {isAdmin && invoice.status === 'POSTED' && hasRemainingToDispatch && (
+              <Button onClick={() => setDispatchModalOpen(true)}>
+                <TruckIcon className="w-4 h-4" />
+                Create Dispatch
               </Button>
-              <Button variant="danger" onClick={() => setCancelModalOpen(true)}>
-                Cancel Invoice
-              </Button>
-            </>
-          )}
-        </div>
+            )}
+            {isAdmin && invoice.status === 'POSTED' && (
+              <>
+                <Button variant="secondary" onClick={() => setCnModalOpen(true)}>
+                  Issue Credit Note
+                </Button>
+                <Button variant="danger" onClick={() => setCancelModalOpen(true)}>
+                  Cancel Invoice
+                </Button>
+              </>
+            )}
+          </>
+        }
+      />
+
+      {/* Key Financial & Fulfillment Summary */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <MetricCard
+          label="Invoice Total"
+          value={formatCurrency(invoice.grand_total)}
+          context={`FY ${invoice.financial_year} · ${formatDate(invoice.invoice_date)}`}
+          tone="brand"
+          icon={<FileTextIcon className="w-4 h-4" />}
+        />
+        <MetricCard
+          label="Paid & Credited"
+          value={formatCurrency((invoice.paid_amount ?? 0) + (invoice.credited_amount ?? 0))}
+          context={`Due: ${invoice.due_date ? formatDate(invoice.due_date) : '-'}`}
+          tone="success"
+          icon={<CheckCircleIcon className="w-4 h-4" />}
+        />
+        <MetricCard
+          label="Outstanding"
+          value={formatCurrency(invoice.outstanding_amount ?? 0)}
+          context={`Status: ${invoice.payment_status}`}
+          tone={(invoice.outstanding_amount ?? 0) > 0 ? 'warning' : 'success'}
+          icon={<CreditCardIcon className="w-4 h-4" />}
+        />
+        <MetricCard
+          label="Dispatch Progress"
+          value={`${totalDispatched} / ${totalQty}`}
+          context={hasRemainingToDispatch ? 'Pending goods dispatch' : 'Fully dispatched'}
+          tone={hasRemainingToDispatch ? 'warning' : 'success'}
+          icon={<TruckIcon className="w-4 h-4" />}
+        />
       </div>
 
       {invoice.status === 'CANCELLED' && (
-        <div className="p-4 rounded-md bg-red-50 border border-red-200 text-red-800 text-sm">
-          <div className="font-semibold">Invoice Cancelled</div>
-          <p className="mt-1">Reason: {invoice.cancellation_reason}</p>
-        </div>
+        <ErrorAlert
+          title="Invoice Cancelled"
+          message={`Reason: ${invoice.cancellation_reason || 'Cancelled in audit trail'}`}
+        />
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card title="Bill To">
-          <dl className="space-y-1.5 text-sm">
-            <div className="flex justify-between">
-              <dt className="text-slate-500">Customer</dt>
-              <dd className="font-semibold text-slate-900">{invoice.customer_name}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-500">State</dt>
-              <dd>{invoice.customer_state || '-'}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-500">GSTIN</dt>
-              <dd className="font-mono">{invoice.customer_gstin || 'Unregistered'}</dd>
-            </div>
-          </dl>
-        </Card>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div className="lg:col-span-7">
+          <DetailSection
+            title="Billing Party & Statutory Details"
+            fields={[
+              { label: 'Customer', value: invoice.customer_name || '-' },
+              { label: 'GSTIN', value: invoice.customer_gstin || 'Unregistered', mono: true },
+              { label: 'State', value: invoice.customer_state || '-' },
+              { label: 'Place of Supply', value: invoice.place_of_supply },
+              { label: 'Sales Order Ref', value: invoice.order_number || '-', mono: true },
+              { label: 'Financial Year', value: invoice.financial_year, mono: true },
+            ]}
+          />
+        </div>
 
-        <Card title="Tax & Financial Summary">
-          <dl className="space-y-1.5 text-sm tabular-nums">
-            <div className="flex justify-between">
-              <dt className="text-slate-500">Financial Year</dt>
-              <dd className="font-medium">{invoice.financial_year}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-500">Taxable Value</dt>
-              <dd>{formatCurrency(invoice.taxable_value)}</dd>
-            </div>
-            {invoice.cgst_amount > 0 && (
-              <div className="flex justify-between">
-                <dt className="text-slate-500">CGST</dt>
-                <dd>{formatCurrency(invoice.cgst_amount)}</dd>
-              </div>
-            )}
-            {invoice.sgst_amount > 0 && (
-              <div className="flex justify-between">
-                <dt className="text-slate-500">SGST</dt>
-                <dd>{formatCurrency(invoice.sgst_amount)}</dd>
-              </div>
-            )}
-            {invoice.igst_amount > 0 && (
-              <div className="flex justify-between">
-                <dt className="text-slate-500">IGST</dt>
-                <dd>{formatCurrency(invoice.igst_amount)}</dd>
-              </div>
-            )}
-            <div className="flex justify-between pt-2 border-t border-slate-200 font-semibold text-base">
-              <dt>Grand Total</dt>
-              <dd className="text-brand-600">{formatCurrency(invoice.grand_total)}</dd>
-            </div>
-            <div className="flex justify-between text-xs pt-1">
-              <dt className="text-slate-500">Due Date</dt>
-              <dd>{invoice.due_date ? formatDate(invoice.due_date) : '-'}</dd>
-            </div>
-            <div className="flex justify-between text-xs">
-              <dt className="text-slate-500">Paid / Credited</dt>
-              <dd className="text-emerald-700 font-medium">
-                {formatCurrency((invoice.paid_amount ?? 0) + (invoice.credited_amount ?? 0))}
-              </dd>
-            </div>
-            <div className="flex justify-between text-xs font-semibold">
-              <dt className="text-slate-500">Outstanding ({invoice.payment_status})</dt>
-              <dd className="text-rose-600">{formatCurrency(invoice.outstanding_amount ?? 0)}</dd>
-            </div>
-          </dl>
-        </Card>
+        <div className="lg:col-span-5">
+          <SummaryPanel
+            title="GST Tax & Settlement Summary"
+            lines={[
+              { label: 'Taxable Value', value: formatCurrency(invoice.taxable_value) },
+              ...(invoice.cgst_amount > 0
+                ? [{ label: 'CGST', value: formatCurrency(invoice.cgst_amount) }]
+                : []),
+              ...(invoice.sgst_amount > 0
+                ? [{ label: 'SGST', value: formatCurrency(invoice.sgst_amount) }]
+                : []),
+              ...(invoice.igst_amount > 0
+                ? [{ label: 'IGST', value: formatCurrency(invoice.igst_amount) }]
+                : []),
+              { label: 'Grand Total', value: formatCurrency(invoice.grand_total), emphasize: true, tone: 'brand' },
+              {
+                label: 'Paid / Credited',
+                value: formatCurrency((invoice.paid_amount ?? 0) + (invoice.credited_amount ?? 0)),
+                tone: 'success',
+              },
+              {
+                label: 'Balance Outstanding',
+                value: formatCurrency(invoice.outstanding_amount ?? 0),
+                tone: (invoice.outstanding_amount ?? 0) > 0 ? 'danger' : 'success',
+              },
+            ]}
+            footer={
+              isAdmin && invoice.outstanding_amount > 0 ? (
+                <Link to="/payments/new" className="text-xs font-semibold text-brand-600 hover:underline">
+                  Record Payment against this invoice
+                </Link>
+              ) : undefined
+            }
+          />
+        </div>
       </div>
 
-      <Card title="Invoice Line Items">
+      <Card title="Invoice Line Items" noPadding>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left border-collapse tabular-nums">
             <thead>
-              <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
-                <th className="py-2 pr-4">Item</th>
-                <th className="py-2 px-3">HSN</th>
-                <th className="py-2 px-3 text-right">Qty</th>
-                <th className="py-2 px-3 text-right">Dispatched</th>
-                <th className="py-2 px-3 text-right">Rate</th>
-                <th className="py-2 px-3 text-right">Taxable</th>
-                <th className="py-2 px-3 text-right">GST %</th>
-                <th className="py-2 pl-3 text-right">Line Total</th>
+              <tr className="bg-slate-100/90 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-600">
+                <th className="px-4 py-2.5">Item Description</th>
+                <th className="px-3 py-2.5">HSN</th>
+                <th className="px-3 py-2.5 text-right">Qty</th>
+                <th className="px-3 py-2.5 text-right">Dispatched</th>
+                <th className="px-3 py-2.5 text-right">Rate</th>
+                <th className="px-3 py-2.5 text-right">Taxable</th>
+                <th className="px-3 py-2.5 text-right">GST %</th>
+                <th className="px-4 py-2.5 text-right">Line Total</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-200">
               {invoice.items.map((item) => (
-                <tr key={item.id}>
-                  <td className="py-2.5 pr-4 font-medium text-slate-900">{item.description}</td>
-                  <td className="py-2.5 px-3 font-mono text-xs text-slate-500">{item.hsn_code || '-'}</td>
-                  <td className="py-2.5 px-3 text-right">{item.quantity}</td>
-                  <td className="py-2.5 px-3 text-right text-slate-600">{item.dispatched_quantity}</td>
-                  <td className="py-2.5 px-3 text-right">{formatCurrency(item.unit_price)}</td>
-                  <td className="py-2.5 px-3 text-right">{formatCurrency(item.taxable_value)}</td>
-                  <td className="py-2.5 px-3 text-right">{item.gst_rate}%</td>
-                  <td className="py-2.5 pl-3 text-right font-semibold">{formatCurrency(item.line_total)}</td>
+                <tr key={item.id} className="hover:bg-slate-50">
+                  <td className="px-4 py-2.5 font-medium text-slate-900">{item.description}</td>
+                  <td className="px-3 py-2.5 font-mono text-xs text-slate-500">{item.hsn_code || '-'}</td>
+                  <td className="px-3 py-2.5 text-right font-semibold">{item.quantity}</td>
+                  <td className="px-3 py-2.5 text-right text-slate-600">{item.dispatched_quantity}</td>
+                  <td className="px-3 py-2.5 text-right">{formatCurrency(item.unit_price)}</td>
+                  <td className="px-3 py-2.5 text-right">{formatCurrency(item.taxable_value)}</td>
+                  <td className="px-3 py-2.5 text-right">{item.gst_rate}%</td>
+                  <td className="px-4 py-2.5 text-right font-semibold">{formatCurrency(item.line_total)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </Card>
+
+      {/* Credit Notes Section */}
+      {creditNotes && creditNotes.items.length > 0 && (
+        <Card title="Credit Notes Against This Invoice">
+          <div className="space-y-2 text-sm tabular-nums">
+            {creditNotes.items.map((cn) => (
+              <div
+                key={cn.id}
+                className="flex flex-wrap items-center justify-between p-3 rounded-md bg-slate-50 border border-slate-200"
+              >
+                <div>
+                  <span className="font-mono font-semibold text-brand-700">{cn.credit_note_number}</span>{' '}
+                  <Badge variant="info">{cn.credit_type}</Badge>{' '}
+                  <span className="text-xs text-slate-500">· {cn.reason}</span>
+                </div>
+                <div className="font-semibold text-slate-900">
+                  {formatCurrency(cn.total_amount)} ({cn.restock_items ? 'Stock Returned' : 'Financial Only'})
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {/* Traceability Chain */}
+      {trace && trace.chain.length > 0 && (
+        <Card title="Document Audit Traceability" icon={<ClockIcon className="w-4 h-4" />}>
+          <Timeline
+            steps={trace.chain.map((step) => ({
+              title: step.step,
+              reference: step.reference,
+              status: step.status,
+              done: step.status !== 'DRAFT' && step.status !== 'CANCELLED',
+            }))}
+          />
+          {trace.audit_events.length > 0 && (
+            <div className="mt-4 pt-3 border-t border-slate-200 space-y-1.5 text-xs">
+              {trace.audit_events.slice(0, 5).map((ev) => (
+                <div key={ev.id} className="flex items-center justify-between text-slate-600">
+                  <span>
+                    <strong className="text-slate-900">{ev.action}</strong> by {ev.user_name || 'System'}
+                  </span>
+                  <span className="font-mono text-slate-500">{formatDateTime(ev.timestamp)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
 
       {/* Share Invoice Modal */}
       <Modal
@@ -419,47 +496,6 @@ export default function InvoiceDetail() {
           </div>
         </form>
       </Modal>
-
-      {/* Credit Notes Section */}
-      {creditNotes && creditNotes.items.length > 0 && (
-        <Card title="Credit Notes Against This Invoice">
-          <div className="space-y-2 text-sm tabular-nums">
-            {creditNotes.items.map((cn) => (
-              <div key={cn.id} className="flex flex-wrap items-center justify-between p-2.5 rounded-md bg-slate-50 border border-slate-200">
-                <div>
-                  <span className="font-mono font-semibold text-brand-700">{cn.credit_note_number}</span>{' '}
-                  <Badge variant="info">{cn.credit_type}</Badge>{' '}
-                  <span className="text-xs text-slate-500">· {cn.reason}</span>
-                </div>
-                <div className="font-semibold text-slate-900">
-                  {formatCurrency(cn.total_amount)} ({cn.restock_items ? 'Stock Returned' : 'Financial Only'})
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
-
-      {/* Traceability Chain */}
-      {trace && trace.chain.length > 0 && (
-        <Card title="Audit Traceability Chain">
-          <div className="flex flex-wrap gap-2">
-            {trace.chain.map((step, i) => (
-              <div key={i} className="px-3 py-2 rounded-md border border-slate-200 bg-slate-50 text-xs">
-                <div className="text-slate-500">{step.step}</div>
-                <div className="font-semibold text-slate-900">{step.reference}</div>
-              </div>
-            ))}
-          </div>
-          {isAdmin && invoice.outstanding_amount > 0 && (
-            <div className="mt-3">
-              <Link to="/payments/new" className="text-xs font-medium text-brand-600 hover:underline">
-                Record Payment against this invoice
-              </Link>
-            </div>
-          )}
-        </Card>
-      )}
 
       {/* Issue Credit Note Modal */}
       <Modal

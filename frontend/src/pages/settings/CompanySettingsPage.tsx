@@ -4,8 +4,9 @@ import { settingsService } from '@/services/sales.service';
 import { useToast } from '@/contexts/ToastContext';
 import { getApiErrorMessage } from '@/utils/format';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
+import { FormSection } from '@/components/ui/FormSection';
 import { Input } from '@/components/ui/Input';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { FormSkeleton } from '@/components/ui/Skeleton';
 
 export default function CompanySettingsPage() {
@@ -65,20 +66,23 @@ export default function CompanySettingsPage() {
 
   return (
     <div className="space-y-5 max-w-3xl">
-      <div className="pb-4 border-b border-slate-300/80">
-        <h1 className="text-xl font-bold text-slate-900">Company and GST Configuration</h1>
-        <p className="text-xs text-slate-600 mt-0.5">
-          Governs place-of-supply GST determination, invoice numbering, payment terms, and variance thresholds
-        </p>
-      </div>
+      <PageHeader
+        title="Company and GST Configuration"
+        subtitle="Governs place-of-supply GST rules, invoice numbering, payment terms, and manufacturing variance thresholds"
+        breadcrumbs={[{ label: 'Administration' }, { label: 'Settings' }]}
+      />
 
-      <Card title="Statutory and Operational Parameters">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            mutation.mutate();
-          }}
-          className="space-y-4"
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          mutation.mutate();
+        }}
+        className="space-y-5"
+      >
+        <FormSection
+          step={1}
+          title="Legal Entity & GST Registration"
+          description="Used on tax invoices and CGST/SGST vs IGST place-of-supply calculations"
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
@@ -97,7 +101,7 @@ export default function CompanySettingsPage() {
                 rows={2}
                 value={companyAddress}
                 onChange={(e) => setCompanyAddress(e.target.value)}
-                className="w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-100"
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
               />
             </div>
             <Input
@@ -116,6 +120,15 @@ export default function CompanySettingsPage() {
               value={companyGstin}
               onChange={(e) => setCompanyGstin(e.target.value)}
             />
+          </div>
+        </FormSection>
+
+        <FormSection
+          step={2}
+          title="Financial & Production Controls"
+          description="Billing sequence and operational variance monitoring limits"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
               label="Invoice Prefix *"
               required
@@ -149,13 +162,14 @@ export default function CompanySettingsPage() {
               onChange={(e) => setPaymentTermsDays(e.target.value)}
             />
           </div>
-          <div className="pt-4 border-t border-slate-200 flex justify-end">
-            <Button type="submit" loading={mutation.isPending}>
-              Save Settings
-            </Button>
-          </div>
-        </form>
-      </Card>
+        </FormSection>
+
+        <div className="flex justify-end">
+          <Button type="submit" loading={mutation.isPending}>
+            Save Settings
+          </Button>
+        </div>
+      </form>
     </div>
   );
 }

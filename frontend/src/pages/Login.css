@@ -1,0 +1,253 @@
+/*
+ * From Uiverse.io by yashasvi9199 - https://uiverse.io/yashasvi9199/silent-liger-75
+ * MIT License, Copyright (c) Praashoo7 (Prashant), yashasvi9199 (Yash Haldiya)
+ */
+
+.o2a-login-card {
+  background-image: linear-gradient(163deg, #3b6ba5 0%, #162c49 100%);
+  border-radius: 22px;
+  padding: 2px;
+  transition: all 0.3s;
+}
+
+.dark .o2a-login-card {
+  background-image: linear-gradient(163deg, #7eb3f5 0%, #1e3a5f 100%);
+}
+
+.o2a-login-card:hover {
+  box-shadow: 0px 0px 30px 1px rgba(43, 82, 130, 0.32);
+}
+
+.dark .o2a-login-card:hover {
+  box-shadow: 0px 0px 30px 1px rgba(126, 179, 245, 0.28);
+}
+
+.o2a-login-card2 {
+  border-radius: 20px;
+  transition: all 0.2s;
+}
+
+.o2a-login-card2:hover {
+  transform: scale(0.98);
+  border-radius: 20px;
+}
+
+.o2a-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-left: 2em;
+  padding-right: 2em;
+  padding-bottom: 0.4em;
+  background-color: #ffffff;
+  border-radius: 20px;
+  transition: 0.4s ease-in-out;
+}
+
+.dark .o2a-login-form {
+  background-color: #131c2b;
+}
+
+.o2a-login-heading {
+  text-align: center;
+  margin: 1.8em 0 1.2em;
+  color: #0f172a;
+  font-size: 1.2em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.dark .o2a-login-heading {
+  color: #f1f5f9;
+}
+
+.o2a-login-field {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  border-radius: 25px;
+  padding: 0.6em 0.9em;
+  border: 1px solid transparent;
+  outline: none;
+  color: #0f172a;
+  background-color: #eef2f6;
+  box-shadow: inset 2px 5px 10px rgba(15, 23, 42, 0.12);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dark .o2a-login-field {
+  color: #f1f5f9;
+  background-color: #0f172a;
+  box-shadow: inset 2px 5px 10px rgb(5, 8, 16);
+}
+
+.o2a-login-field:focus-within {
+  border-color: #2b5282;
+}
+
+.dark .o2a-login-field:focus-within {
+  border-color: #7eb3f5;
+}
+
+.o2a-login-field--error {
+  border-color: #dc2626;
+}
+
+.o2a-login-input-icon {
+  height: 1.3em;
+  width: 1.3em;
+  flex-shrink: 0;
+  fill: #1e3a5f;
+}
+
+.dark .o2a-login-input-icon {
+  fill: #7eb3f5;
+}
+
+.o2a-login-input-field {
+  background: none;
+  border: none;
+  outline: none;
+  width: 100%;
+  font-size: 0.9rem;
+  color: #0f172a;
+}
+
+.o2a-login-input-field::placeholder {
+  color: #64748b;
+}
+
+.dark .o2a-login-input-field {
+  color: #e2e8f0;
+}
+
+.dark .o2a-login-input-field::placeholder {
+  color: #94a3b8;
+}
+
+.o2a-login-eye-btn {
+  background: none;
+  border: none;
+  outline: none;
+  padding: 2px;
+  cursor: pointer;
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: color 0.2s ease;
+}
+
+.o2a-login-eye-btn:hover {
+  color: #1e3a5f;
+}
+
+.dark .o2a-login-eye-btn {
+  color: #94a3b8;
+}
+
+.dark .o2a-login-eye-btn:hover {
+  color: #7eb3f5;
+}
+
+.o2a-login-btn-row {
+  display: flex;
+  justify-content: center;
+  flex-direction: row;
+  gap: 0.5em;
+  margin-top: 2.2em;
+}
+
+.o2a-login-button1 {
+  padding: 0.55em 1.5em;
+  border-radius: 5px;
+  border: none;
+  outline: none;
+  transition: 0.4s ease-in-out;
+  background-color: #1e3a5f;
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.o2a-login-button1:hover:not(:disabled) {
+  background-color: #162c49;
+  color: #ffffff;
+}
+
+.dark .o2a-login-button1 {
+  background-color: #2b5282;
+  color: #ffffff;
+}
+
+.dark .o2a-login-button1:hover:not(:disabled) {
+  background-color: #1e3a5f;
+  color: #ffffff;
+}
+
+.o2a-login-button2 {
+  padding: 0.55em 1.8em;
+  border-radius: 5px;
+  border: none;
+  outline: none;
+  transition: 0.4s ease-in-out;
+  background-color: #e2e8f0;
+  color: #0f172a;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.o2a-login-button2:hover:not(:disabled) {
+  background-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.dark .o2a-login-button2 {
+  background-color: #1c293e;
+  color: #f1f5f9;
+}
+
+.dark .o2a-login-button2:hover:not(:disabled) {
+  background-color: #0b111a;
+  color: #ffffff;
+}
+
+.o2a-login-button3 {
+  margin-bottom: 2.4em;
+  padding: 0.55em;
+  border-radius: 5px;
+  border: none;
+  outline: none;
+  transition: 0.4s ease-in-out;
+  background-color: #e2e8f0;
+  color: #334155;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.o2a-login-button3:hover:not(:disabled) {
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+.dark .o2a-login-button3 {
+  background-color: #1c293e;
+  color: #e2e8f0;
+}
+
+.dark .o2a-login-button3:hover:not(:disabled) {
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+.o2a-login-button1:disabled,
+.o2a-login-button2:disabled,
+.o2a-login-button3:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

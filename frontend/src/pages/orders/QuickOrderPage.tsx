@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ChevronDownIcon, ChevronLeftIcon } from '@/components/ui/Icons';
 import { SearchInput } from '@/components/ui/SearchInput';
+import { SummaryPanel } from '@/components/ui/SummaryPanel';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { CardSkeleton } from '@/components/ui/Skeleton';
 
 export default function QuickOrderPage() {
@@ -119,22 +121,22 @@ export default function QuickOrderPage() {
 
   return (
     <div className="space-y-4 max-w-3xl mx-auto pb-24">
-      {/* Header & Stepper */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={() => navigate('/orders')}>
-            <ChevronLeftIcon className="w-4 h-4" />
-          </Button>
-          <div>
-            <h1 className="text-xl font-semibold text-slate-900 tracking-tight">New Sales Order</h1>
-            <p className="text-xs text-slate-500">
-              {step === 1 && 'Step 1 of 3 · Select Customer'}
-              {step === 2 && `Step 2 of 3 · Add Products (${selectedCustomer?.name})`}
-              {step === 3 && 'Step 3 of 3 · Review & Submit'}
-            </p>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="New Sales Order"
+        subtitle={
+          step === 1
+            ? 'Step 1 of 3 · Select Customer'
+            : step === 2
+            ? `Step 2 of 3 · Add Products (${selectedCustomer?.name})`
+            : 'Step 3 of 3 · Review & Submit'
+        }
+        breadcrumbs={[
+          { label: 'Sales', to: '/orders' },
+          { label: 'Orders', to: '/orders' },
+          { label: 'New Order' },
+        ]}
+        backTo="/orders"
+      />
 
       {/* Step Progress Bar */}
       <div className="grid grid-cols-3 gap-2">
@@ -357,100 +359,92 @@ export default function QuickOrderPage() {
       {/* STEP 3: SERVER-VALIDATED ORDER REVIEW */}
       {step === 3 && draftOrder && (
         <div className="space-y-4">
-          <Card title="Order Review">
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 text-sm">
-                <div>
-                  <div className="text-xs text-slate-500">Customer</div>
-                  <div className="font-semibold text-slate-900">{draftOrder.customer_name}</div>
-                  <div className="text-xs text-slate-500">
-                    Place of supply: {draftOrder.customer_state || 'Default'}
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="text-xs text-slate-500">Draft Ref</div>
-                  <div className="font-mono text-xs font-semibold text-slate-800">
-                    {draftOrder.order_number}
-                  </div>
-                </div>
-              </div>
-
-              <div className="divide-y divide-slate-100">
-                {draftOrder.items.map((item) => (
-                  <div key={item.id} className="py-2.5 flex items-center justify-between text-sm">
-                    <div>
-                      <div className="font-medium text-slate-900">
-                        {item.product_name} {item.pack_size ? `(${item.pack_size})` : ''}
-                      </div>
-                      <div className="text-xs text-slate-500">
-                        {item.quantity} × {formatCurrency(item.unit_price)}
-                      </div>
+          <Card title="Order Items Review" subtitle={`Customer: ${draftOrder.customer_name} (${draftOrder.customer_state || 'Default'})`} actions={<span className="font-mono text-xs font-semibold text-slate-700">{draftOrder.order_number}</span>}>
+            <div className="divide-y divide-slate-200">
+              {draftOrder.items.map((item) => (
+                <div key={item.id} className="py-2.5 flex items-center justify-between text-sm tabular-nums">
+                  <div>
+                    <div className="font-medium text-slate-900">
+                      {item.product_name} {item.pack_size ? `(${item.pack_size})` : ''}
                     </div>
-                    <div className="font-semibold text-slate-900">
-                      {formatCurrency(item.taxable_value)}
+                    <div className="text-xs text-slate-500">
+                      {item.quantity} x {formatCurrency(item.unit_price)}
                     </div>
                   </div>
-                ))}
-              </div>
+                  <div className="font-semibold text-slate-900">
+                    {formatCurrency(item.taxable_value)}
+                  </div>
+                </div>
+              ))}
+            </div>
 
-              <div className="pt-3 border-t border-slate-200 space-y-2">
-                <button
-                  type="button"
-                  onClick={() => setShowTaxDetails((prev) => !prev)}
-                  className="w-full flex items-center justify-between text-xs font-medium text-slate-600 hover:text-slate-900"
-                >
-                  <span>GST Tax Breakdown (Server Calculated)</span>
-                  <ChevronDownIcon className={`w-4 h-4 transition-transform ${showTaxDetails ? 'rotate-180' : ''}`} />
-                </button>
-                {showTaxDetails && (
-                  <div className="bg-slate-50 rounded-md p-3 space-y-1 text-xs text-slate-600 tabular-nums border border-slate-200">
+            <div className="mt-4 pt-3 border-t border-slate-200">
+              <button
+                type="button"
+                onClick={() => setShowTaxDetails((prev) => !prev)}
+                className="w-full flex items-center justify-between text-xs font-medium text-slate-600 hover:text-slate-900 mb-2"
+              >
+                <span>GST Tax Breakdown (Server Calculated)</span>
+                <ChevronDownIcon className={`w-4 h-4 transition-transform ${showTaxDetails ? 'rotate-180' : ''}`} />
+              </button>
+              {showTaxDetails && (
+                <div className="bg-slate-50 rounded-md p-3 space-y-1 text-xs text-slate-600 tabular-nums border border-slate-200 mb-3">
+                  <div className="flex justify-between">
+                    <span>Taxable Value</span>
+                    <span>{formatCurrency(draftOrder.taxable_value)}</span>
+                  </div>
+                  {draftOrder.cgst_amount > 0 && (
                     <div className="flex justify-between">
-                      <span>Taxable Value</span>
-                      <span>{formatCurrency(draftOrder.taxable_value)}</span>
+                      <span>CGST</span>
+                      <span>{formatCurrency(draftOrder.cgst_amount)}</span>
                     </div>
-                    {draftOrder.cgst_amount > 0 && (
-                      <div className="flex justify-between">
-                        <span>CGST</span>
-                        <span>{formatCurrency(draftOrder.cgst_amount)}</span>
-                      </div>
-                    )}
-                    {draftOrder.sgst_amount > 0 && (
-                      <div className="flex justify-between">
-                        <span>SGST</span>
-                        <span>{formatCurrency(draftOrder.sgst_amount)}</span>
-                      </div>
-                    )}
-                    {draftOrder.igst_amount > 0 && (
-                      <div className="flex justify-between">
-                        <span>IGST</span>
-                        <span>{formatCurrency(draftOrder.igst_amount)}</span>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between pt-2 tabular-nums">
-                  <span className="text-base font-semibold text-slate-900">Grand Total</span>
-                  <span className="text-2xl font-semibold text-brand-600">
-                    {formatCurrency(draftOrder.grand_total)}
-                  </span>
+                  )}
+                  {draftOrder.sgst_amount > 0 && (
+                    <div className="flex justify-between">
+                      <span>SGST</span>
+                      <span>{formatCurrency(draftOrder.sgst_amount)}</span>
+                    </div>
+                  )}
+                  {draftOrder.igst_amount > 0 && (
+                    <div className="flex justify-between">
+                      <span>IGST</span>
+                      <span>{formatCurrency(draftOrder.igst_amount)}</span>
+                    </div>
+                  )}
                 </div>
-              </div>
+              )}
 
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  Order Notes (Optional)
-                </label>
-                <textarea
-                  rows={2}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Delivery instructions or notes..."
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
-                />
-              </div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">
+                Order Notes (Optional)
+              </label>
+              <textarea
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Delivery instructions or notes..."
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+              />
+            </div>
+          </Card>
 
-              <div className="flex flex-col sm:flex-row gap-2 pt-2">
+          <SummaryPanel
+            title="Order Total"
+            subtitle="Ready to submit for verification"
+            lines={[
+              { label: 'Taxable Value', value: formatCurrency(draftOrder.taxable_value) },
+              {
+                label: 'Total GST',
+                value: formatCurrency(draftOrder.cgst_amount + draftOrder.sgst_amount + draftOrder.igst_amount),
+              },
+              {
+                label: 'Grand Total',
+                value: formatCurrency(draftOrder.grand_total),
+                emphasize: true,
+                tone: 'brand',
+              },
+            ]}
+            footer={
+              <div className="flex flex-col sm:flex-row gap-2">
                 <Button variant="secondary" onClick={() => setStep(2)} className="sm:flex-1">
                   <ChevronLeftIcon className="w-4 h-4" />
                   Edit Products
@@ -465,13 +459,13 @@ export default function QuickOrderPage() {
                 <Button
                   loading={submitMutation.isPending}
                   onClick={() => submitMutation.mutate()}
-                  className="sm:flex-[2] py-3 text-base"
+                  className="sm:flex-[2] py-2.5 text-sm"
                 >
                   Submit Order
                 </Button>
               </div>
-            </div>
-          </Card>
+            }
+          />
         </div>
       )}
     </div>

@@ -9,6 +9,9 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorAlert } from '@/components/ui/ErrorAlert';
+import { FilterBar } from '@/components/ui/FilterBar';
+import { PackageIcon, PlusIcon } from '@/components/ui/Icons';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
 import { StatusToggle } from '@/components/ui/StatusToggle';
@@ -73,17 +76,19 @@ export default function RawMaterialList() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">Raw Materials</h1>
-          <p className="text-xs text-slate-500 mt-0.5">Ingredients, base units, and stock reorder thresholds</p>
-        </div>
-        <Button onClick={() => navigate('/raw-materials/new')}>
-          Add Raw Material
-        </Button>
-      </div>
+      <PageHeader
+        title="Raw Materials"
+        subtitle="Ingredients, base units, and stock reorder thresholds"
+        breadcrumbs={[{ label: 'Inventory' }, { label: 'Raw Materials' }]}
+        actions={
+          <Button onClick={() => navigate('/raw-materials/new')}>
+            <PlusIcon className="w-4 h-4" />
+            Add Raw Material
+          </Button>
+        }
+      />
 
-      <div className="flex flex-wrap gap-3 items-center">
+      <FilterBar label="Filter">
         <SearchInput
           value={search}
           onChange={(v) => {
@@ -106,7 +111,7 @@ export default function RawMaterialList() {
             ]}
           />
         </div>
-      </div>
+      </FilterBar>
 
       {error && (
         <ErrorAlert
@@ -117,6 +122,7 @@ export default function RawMaterialList() {
 
       {!isLoading && items.length === 0 ? (
         <EmptyState
+          icon={<PackageIcon className="w-5 h-5" />}
           title="No raw materials found"
           description="Add ingredients such as flour, cooking oil, and spices."
           action={{ label: 'Add Raw Material', onClick: () => navigate('/raw-materials/new') }}

@@ -12,9 +12,10 @@ import { useToast } from '@/contexts/ToastContext';
 import { bomSchema, VALID_UNITS } from '@/utils/validation';
 import { getApiErrorMessage } from '@/utils/format';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { ChevronLeftIcon } from '@/components/ui/Icons';
+import { FormSection } from '@/components/ui/FormSection';
+import { PlusIcon } from '@/components/ui/Icons';
 import { Input } from '@/components/ui/Input';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { Select } from '@/components/ui/Select';
 import { FormSkeleton } from '@/components/ui/Skeleton';
 
@@ -127,18 +128,19 @@ export default function BomForm() {
 
   return (
     <div className="space-y-5 max-w-4xl">
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="sm" onClick={() => navigate('/bom')}>
-          <ChevronLeftIcon className="w-4 h-4" />
-          Back
-        </Button>
-        <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
-          {isEdit ? `Edit BOM (${existing?.bom_code})` : 'Create BOM'}
-        </h1>
-      </div>
+      <PageHeader
+        title={isEdit ? `Edit BOM (${existing?.bom_code})` : 'Create BOM'}
+        subtitle="Define standard batch quantities and recipe material requirements"
+        breadcrumbs={[
+          { label: 'Production' },
+          { label: 'BOM Master', to: '/bom' },
+          { label: isEdit ? existing?.bom_code || 'Edit' : 'New BOM' },
+        ]}
+        backTo="/bom"
+      />
 
       <form onSubmit={handleSubmit((v) => mutation.mutate(v))} className="space-y-5">
-        <Card title="BOM Header">
+        <FormSection step={1} title="BOM Header & Yield">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
               label="BOM Code *"
@@ -185,9 +187,10 @@ export default function BomForm() {
               {...register('output_unit')}
             />
           </div>
-        </Card>
+        </FormSection>
 
-        <Card
+        <FormSection
+          step={2}
           title="Recipe Ingredients & Packaging"
           actions={
             <Button
@@ -203,6 +206,7 @@ export default function BomForm() {
                 })
               }
             >
+              <PlusIcon className="w-4 h-4" />
               Add Item
             </Button>
           }
@@ -287,7 +291,7 @@ export default function BomForm() {
               );
             })}
           </div>
-        </Card>
+        </FormSection>
 
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={() => navigate('/bom')}>

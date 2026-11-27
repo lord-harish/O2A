@@ -5,16 +5,29 @@ import { invoiceService, orderService } from '@/services/sales.service';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { formatCurrency, formatDate, formatDateTime, getApiErrorMessage } from '@/utils/format';
+import { OrderStatusBadge } from '@/components/sales/OrderStatusBadge';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { DetailSection } from '@/components/ui/DetailSection';
 import { ErrorAlert } from '@/components/ui/ErrorAlert';
-import { ChevronLeftIcon } from '@/components/ui/Icons';
+import {
+  AlertTriangleIcon,
+  CalendarIcon,
+  CheckCircleIcon,
+  CreditCardIcon,
+  FileTextIcon,
+  ShoppingBagIcon,
+  UsersIcon,
+} from '@/components/ui/Icons';
 import { Input } from '@/components/ui/Input';
+import { MetricCard } from '@/components/ui/MetricCard';
 import { Modal } from '@/components/ui/Modal';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { DetailSkeleton } from '@/components/ui/Skeleton';
-import { OrderStatusBadge } from '@/components/sales/OrderStatusBadge';
+import { SummaryPanel } from '@/components/ui/SummaryPanel';
+import { Timeline } from '@/components/ui/Timeline';
 
 export default function OrderDetail() {
   const { id } = useParams();
@@ -139,78 +152,113 @@ export default function OrderDetail() {
   };
 
   const canReview = isAdmin && ['SUBMITTED', 'UNDER_REVIEW'].includes(order.status);
+  const totalQty = order.items.reduce((sum, i) => sum + i.quantity, 0);
 
   return (
     <div className="space-y-5 max-w-5xl">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={() => navigate('/orders')}>
-            <ChevronLeftIcon className="w-4 h-4" />
-            Back
-          </Button>
-          <div>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-xl font-semibold text-slate-900 font-mono">
-                {order.order_number}
-              </h1>
-              <OrderStatusBadge status={order.status} />
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Order Date: {formatDate(order.order_date)} · Salesman: {order.salesman_name || '-'}
-            </p>
-          </div>
-        </div>
+      <PageHeader
+        title={order.order_number}
+        subtitle={`Customer: ${order.customer_name} | Salesman: ${order.salesman_name || '-'}`}
+        breadcrumbs={[
+          { label: 'Sales', to: '/orders' },
+          { label: 'Orders', to: '/orders' },
+          { label: order.order_number },
+        ]}
+        backTo="/orders"
+        badge={<OrderStatusBadge status={order.status} />}
+        actions={
+          <>
+            {order.status === 'DRAFT' && (
+              <Button loading={submitMutation.isPending} onClick={() => submitMutation.mutate()}>
+                Submit Order
+              </Button>
+            )}
+            {isAdmin && ['DRAFT', 'SUBMITTED', 'UNDER_REVIEW'].includes(order.status) && (
+              <Button variant="secondary" onClick={openEditModal}>
+                Edit Order
+              </Button>
+            )}
+            {canReview && (
+              <>
+                <Button variant="danger" onClick={() => setRejectModalOpen(true)}>
+                  Reject
+                </Button>
+                <Button
+                  disabled={stockCheck ? !stockCheck.all_sufficient : false}
+                  onClick={() => setApproveDialogOpen(true)}
+                >
+                  Approve Order
+                </Button>
+              </>
+            )}
+            {isAdmin && order.status === 'APPROVED' && (
+              <Button onClick={() => setInvoicePreviewOpen(true)}>
+                <FileTextIcon className="w-4 h-4" />
+                Generate GST Invoice
+              </Button>
+            )}
+            {order.invoice_id && (
+              <Button onClick={() => navigate(`/invoices/${order.invoice_id}`)}>
+                <FileTextIcon className="w-4 h-4" />
+                View Invoice ({order.invoice_number})
+              </Button>
+            )}
+          </>
+        }
+      />
 
-        <div className="flex flex-wrap gap-2">
-          {order.status === 'DRAFT' && (
-            <Button loading={submitMutation.isPending} onClick={() => submitMutation.mutate()}>
-              Submit Order
-            </Button>
-          )}
-          {isAdmin && ['DRAFT', 'SUBMITTED', 'UNDER_REVIEW'].includes(order.status) && (
-            <Button variant="secondary" onClick={openEditModal}>
-              Edit Order
-            </Button>
-          )}
-          {canReview && (
-            <>
-              <Button variant="danger" onClick={() => setRejectModalOpen(true)}>
-                Reject
-              </Button>
-              <Button
-                disabled={stockCheck ? !stockCheck.all_sufficient : false}
-                onClick={() => setApproveDialogOpen(true)}
-              >
-                Approve Order
-              </Button>
-            </>
-          )}
-          {isAdmin && order.status === 'APPROVED' && (
-            <Button onClick={() => setInvoicePreviewOpen(true)}>
-              Generate GST Invoice
-            </Button>
-          )}
-          {order.invoice_id && (
-            <Button onClick={() => navigate(`/invoices/${order.invoice_id}`)}>
-              View Invoice ({order.invoice_number})
-            </Button>
-          )}
-        </div>
+      {/* Order Summary KPI Row */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <MetricCard
+          label="Customer"
+          value={order.customer_name || '-'}
+          context={order.customer_state || 'State not specified'}
+          tone="brand"
+          icon={<UsersIcon className="w-4 h-4" />}
+        />
+        <MetricCard
+          label="Order Date"
+          value={formatDate(order.order_date)}
+          context={`Salesman: ${order.salesman_name || '-'}`}
+          tone="neutral"
+          icon={<CalendarIcon className="w-4 h-4" />}
+        />
+        <MetricCard
+          label="Line Volume"
+          value={`${totalQty} units`}
+          context={`${order.items.length} SKU line item(s)`}
+          tone="neutral"
+          icon={<ShoppingBagIcon className="w-4 h-4" />}
+        />
+        <MetricCard
+          label="Grand Total"
+          value={formatCurrency(order.grand_total)}
+          context={`Taxable: ${formatCurrency(order.taxable_value)}`}
+          tone="success"
+          icon={<CreditCardIcon className="w-4 h-4" />}
+        />
       </div>
 
       {/* Rejection Notice */}
       {order.status === 'REJECTED' && (
-        <div className="p-4 rounded-md bg-red-50 border border-red-200 text-red-800 text-sm">
-          <div className="font-semibold">Order Rejected</div>
-          <p className="mt-1">Reason: {order.rejection_reason}</p>
-        </div>
+        <ErrorAlert
+          title="Order Rejected"
+          message={`Reason: ${order.rejection_reason}`}
+        />
       )}
 
       {/* Admin Stock Availability Check */}
       {isAdmin && stockCheck && (
-        <Card title="Finished-Goods Stock Check">
-          <div className="space-y-3">
+        <Card
+          title="Finished-Goods Stock Availability Check"
+          subtitle="Real-time comparison of on-hand balance minus competing reservations"
+          actions={
+            <Badge variant={stockCheck.all_sufficient ? 'success' : 'danger'} dot>
+              {stockCheck.all_sufficient ? 'All Items Available' : 'Stock Shortage Detected'}
+            </Badge>
+          }
+        >
+          <div className="space-y-2.5">
             {stockCheck.items.map((item) => (
               <div
                 key={item.product_id}
@@ -220,22 +268,29 @@ export default function OrderDetail() {
                     : 'bg-amber-50 border-amber-300'
                 }`}
               >
-                <div>
-                  <div className="font-semibold text-sm text-slate-900">
-                    {item.product_name} ({item.product_code})
-                  </div>
-                  <div className="text-xs text-slate-600 mt-0.5 tabular-nums">
-                    On Hand: <strong>{item.on_hand}</strong> · Reserved by Other Orders:{' '}
-                    <strong>{item.reserved_by_others}</strong> · Available:{' '}
-                    <strong>{item.available}</strong> · Requested:{' '}
-                    <strong>{item.requested}</strong>
+                <div className="flex items-start gap-2.5">
+                  {item.sufficient ? (
+                    <CheckCircleIcon className="w-4 h-4 text-emerald-700 mt-0.5 shrink-0" />
+                  ) : (
+                    <AlertTriangleIcon className="w-4 h-4 text-amber-700 mt-0.5 shrink-0" />
+                  )}
+                  <div>
+                    <div className="font-semibold text-sm text-slate-900">
+                      {item.product_name}{' '}
+                      <span className="font-mono text-xs text-slate-500">({item.product_code})</span>
+                    </div>
+                    <div className="text-xs text-slate-600 mt-0.5 tabular-nums">
+                      On Hand: <strong>{item.on_hand}</strong> · Reserved by Others:{' '}
+                      <strong>{item.reserved_by_others}</strong> · Available:{' '}
+                      <strong>{item.available}</strong> · Requested: <strong>{item.requested}</strong>
+                    </div>
                   </div>
                 </div>
-                <div className="text-sm font-semibold tabular-nums">
+                <div className="shrink-0">
                   {item.sufficient ? (
-                    <Badge variant="success">Available</Badge>
+                    <Badge variant="success" dot>Available</Badge>
                   ) : (
-                    <Badge variant="danger">Shortage: {item.shortage}</Badge>
+                    <Badge variant="danger" dot>Shortage: {item.shortage}</Badge>
                   )}
                 </div>
               </div>
@@ -244,122 +299,118 @@ export default function OrderDetail() {
         </Card>
       )}
 
-      {/* Customer & Order Summary */}
+      {/* Customer Metadata & Order Status Timeline */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card title="Customer Details">
-          <dl className="space-y-1.5 text-sm">
-            <div className="flex justify-between">
-              <dt className="text-slate-500">Customer</dt>
-              <dd className="font-semibold text-slate-900">{order.customer_name}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-500">Code</dt>
-              <dd className="font-mono">{order.customer_code}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-500">State / Place of Supply</dt>
-              <dd>{order.customer_state || '-'}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-500">GSTIN</dt>
-              <dd className="font-mono">{order.customer_gstin || 'Unregistered'}</dd>
-            </div>
-          </dl>
-        </Card>
+        <DetailSection
+          title="Customer & Billing Details"
+          fields={[
+            { label: 'Customer Name', value: order.customer_name || '-' },
+            { label: 'Customer Code', value: order.customer_code || '-', mono: true },
+            { label: 'State / Place of Supply', value: order.customer_state || '-' },
+            { label: 'GSTIN', value: order.customer_gstin || 'Unregistered', mono: true },
+            ...(order.notes ? [{ label: 'Order Notes', value: order.notes, fullWidth: true }] : []),
+          ]}
+        />
 
-        <Card title="Status Timeline">
-          <dl className="space-y-1.5 text-sm">
-            <div className="flex justify-between">
-              <dt className="text-slate-500">Created</dt>
-              <dd>{formatDateTime(order.created_at)}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-500">Submitted</dt>
-              <dd>{formatDateTime(order.submitted_at)}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-500">Approved</dt>
-              <dd>{formatDateTime(order.approved_at)}</dd>
-            </div>
-            {order.invoice_number && (
-              <div className="flex justify-between">
-                <dt className="text-slate-500">Invoice</dt>
-                <dd className="font-mono font-semibold text-brand-600">{order.invoice_number}</dd>
-              </div>
-            )}
-          </dl>
+        <Card title="Workflow Progress Timeline">
+          <Timeline
+            steps={[
+              {
+                title: 'Order Captured',
+                timestamp: formatDateTime(order.created_at),
+                status: 'Draft',
+                done: true,
+              },
+              {
+                title: 'Submitted for Review',
+                timestamp: order.submitted_at ? formatDateTime(order.submitted_at) : null,
+                status: order.submitted_at ? 'Submitted' : 'Pending',
+                done: Boolean(order.submitted_at),
+              },
+              {
+                title: 'Stock Verified & Approved',
+                timestamp: order.approved_at ? formatDateTime(order.approved_at) : null,
+                status: order.approved_at ? 'Approved' : order.status === 'REJECTED' ? 'Rejected' : 'Pending',
+                done: Boolean(order.approved_at),
+              },
+              {
+                title: 'GST Invoice Posted',
+                reference: order.invoice_number || undefined,
+                status: order.invoice_number ? 'Invoiced' : 'Pending',
+                done: Boolean(order.invoice_number),
+              },
+            ]}
+          />
         </Card>
       </div>
 
-      {/* Line Items + Tax Totals */}
-      <Card title="Order Items & GST Breakdown">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm text-left border-collapse tabular-nums">
-            <thead>
-              <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
-                <th className="py-2 pr-4">Product</th>
-                <th className="py-2 px-3 text-right">Qty</th>
-                <th className="py-2 px-3 text-right">Rate</th>
-                <th className="py-2 px-3 text-right">Taxable</th>
-                <th className="py-2 px-3 text-right">GST %</th>
-                <th className="py-2 pl-3 text-right">Line Total</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {order.items.map((item) => (
-                <tr key={item.id}>
-                  <td className="py-2.5 pr-4">
-                    <div className="font-medium text-slate-900">
-                      {item.product_name} {item.pack_size ? `(${item.pack_size})` : ''}
-                    </div>
-                    <div className="text-xs text-slate-500 font-mono">
-                      {item.product_code} {item.hsn_code ? `· HSN ${item.hsn_code}` : ''}
-                    </div>
-                  </td>
-                  <td className="py-2.5 px-3 text-right font-medium">{item.quantity}</td>
-                  <td className="py-2.5 px-3 text-right">{formatCurrency(item.unit_price)}</td>
-                  <td className="py-2.5 px-3 text-right">{formatCurrency(item.taxable_value)}</td>
-                  <td className="py-2.5 px-3 text-right">{item.gst_rate}%</td>
-                  <td className="py-2.5 pl-3 text-right font-semibold text-slate-900">
-                    {formatCurrency(item.line_total)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {/* Line Items Table + GST Summary Panel */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div className="lg:col-span-8">
+          <Card title="Order Line Items" noPadding>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left border-collapse tabular-nums">
+                <thead>
+                  <tr className="bg-slate-100/90 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-600">
+                    <th className="px-4 py-2.5">Product</th>
+                    <th className="px-3 py-2.5 text-right">Qty</th>
+                    <th className="px-3 py-2.5 text-right">Rate</th>
+                    <th className="px-3 py-2.5 text-right">Taxable</th>
+                    <th className="px-3 py-2.5 text-right">GST %</th>
+                    <th className="px-4 py-2.5 text-right">Line Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {order.items.map((item) => (
+                    <tr key={item.id} className="hover:bg-slate-50">
+                      <td className="px-4 py-2.5">
+                        <div className="font-medium text-slate-900">
+                          {item.product_name} {item.pack_size ? `(${item.pack_size})` : ''}
+                        </div>
+                        <div className="text-[11px] text-slate-500 font-mono">
+                          {item.product_code} {item.hsn_code ? `· HSN ${item.hsn_code}` : ''}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-semibold">{item.quantity}</td>
+                      <td className="px-3 py-2.5 text-right">{formatCurrency(item.unit_price)}</td>
+                      <td className="px-3 py-2.5 text-right">{formatCurrency(item.taxable_value)}</td>
+                      <td className="px-3 py-2.5 text-right">{item.gst_rate}%</td>
+                      <td className="px-4 py-2.5 text-right font-semibold text-slate-900">
+                        {formatCurrency(item.line_total)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
         </div>
 
-        <div className="mt-4 pt-4 border-t border-slate-200 flex justify-end tabular-nums">
-          <dl className="w-full sm:w-72 space-y-1.5 text-sm">
-            <div className="flex justify-between">
-              <dt className="text-slate-500">Taxable Value</dt>
-              <dd className="font-medium">{formatCurrency(order.taxable_value)}</dd>
-            </div>
-            {order.cgst_amount > 0 && (
-              <div className="flex justify-between">
-                <dt className="text-slate-500">CGST</dt>
-                <dd>{formatCurrency(order.cgst_amount)}</dd>
-              </div>
-            )}
-            {order.sgst_amount > 0 && (
-              <div className="flex justify-between">
-                <dt className="text-slate-500">SGST</dt>
-                <dd>{formatCurrency(order.sgst_amount)}</dd>
-              </div>
-            )}
-            {order.igst_amount > 0 && (
-              <div className="flex justify-between">
-                <dt className="text-slate-500">IGST</dt>
-                <dd>{formatCurrency(order.igst_amount)}</dd>
-              </div>
-            )}
-            <div className="flex justify-between pt-2 border-t border-slate-200 text-base font-semibold text-slate-900">
-              <dt>Grand Total</dt>
-              <dd className="text-brand-600">{formatCurrency(order.grand_total)}</dd>
-            </div>
-          </dl>
+        <div className="lg:col-span-4">
+          <SummaryPanel
+            title="GST & Order Summary"
+            subtitle="Tax computed by server pricing rules"
+            lines={[
+              { label: 'Taxable Value', value: formatCurrency(order.taxable_value) },
+              ...(order.cgst_amount > 0
+                ? [{ label: 'CGST', value: formatCurrency(order.cgst_amount) }]
+                : []),
+              ...(order.sgst_amount > 0
+                ? [{ label: 'SGST', value: formatCurrency(order.sgst_amount) }]
+                : []),
+              ...(order.igst_amount > 0
+                ? [{ label: 'IGST', value: formatCurrency(order.igst_amount) }]
+                : []),
+              {
+                label: 'Grand Total',
+                value: formatCurrency(order.grand_total),
+                emphasize: true,
+                tone: 'brand',
+              },
+            ]}
+          />
         </div>
-      </Card>
+      </div>
 
       {/* Approve Confirmation */}
       <ConfirmDialog

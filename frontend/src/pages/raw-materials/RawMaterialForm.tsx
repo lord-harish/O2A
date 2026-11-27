@@ -9,9 +9,9 @@ import { useToast } from '@/contexts/ToastContext';
 import { rawMaterialSchema, VALID_UNITS } from '@/utils/validation';
 import { getApiErrorMessage } from '@/utils/format';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { ChevronLeftIcon } from '@/components/ui/Icons';
+import { FormSection } from '@/components/ui/FormSection';
 import { Input } from '@/components/ui/Input';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { Select } from '@/components/ui/Select';
 import { FormSkeleton } from '@/components/ui/Skeleton';
 
@@ -84,17 +84,18 @@ export default function RawMaterialForm() {
 
   return (
     <div className="space-y-5 max-w-2xl">
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="sm" onClick={() => navigate('/raw-materials')}>
-          <ChevronLeftIcon className="w-4 h-4" />
-          Back
-        </Button>
-        <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
-          {isEdit ? 'Edit Raw Material' : 'Add Raw Material'}
-        </h1>
-      </div>
+      <PageHeader
+        title={isEdit ? 'Edit Raw Material' : 'Add Raw Material'}
+        subtitle="Ingredient code, base measurement unit, and reorder threshold"
+        breadcrumbs={[
+          { label: 'Inventory' },
+          { label: 'Raw Materials', to: '/raw-materials' },
+          { label: isEdit ? 'Edit' : 'New Material' },
+        ]}
+        backTo="/raw-materials"
+      />
 
-      <Card>
+      <FormSection step={1} title="Raw Material Details">
         <form onSubmit={handleSubmit((v) => mutation.mutate(v))} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
@@ -148,7 +149,7 @@ export default function RawMaterialForm() {
             </Button>
           </div>
         </form>
-      </Card>
+      </FormSection>
     </div>
   );
 }

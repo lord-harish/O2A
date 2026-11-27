@@ -5,15 +5,18 @@ import { orderService } from '@/services/sales.service';
 import { useAuth } from '@/contexts/AuthContext';
 import type { SalesOrder } from '@/types';
 import { formatCurrency, formatDate, getApiErrorMessage } from '@/utils/format';
+import { OrderStatusBadge } from '@/components/sales/OrderStatusBadge';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorAlert } from '@/components/ui/ErrorAlert';
+import { FilterBar } from '@/components/ui/FilterBar';
+import { PlusIcon, ShoppingBagIcon } from '@/components/ui/Icons';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Table, type TableColumn } from '@/components/ui/Table';
-import { OrderStatusBadge } from '@/components/sales/OrderStatusBadge';
 
 const TABS = [
-  { key: '', label: 'All' },
+  { key: '', label: 'All Orders' },
   { key: 'PENDING_REVIEW', label: 'Pending Review' },
   { key: 'APPROVED', label: 'Approved' },
   { key: 'INVOICED', label: 'Invoiced' },
@@ -48,18 +51,21 @@ export default function OrderList() {
   const columns: TableColumn<SalesOrder>[] = [
     {
       key: 'order_number',
-      header: 'Order',
+      header: 'Order No.',
       render: (o) => (
         <button
           type="button"
-          onClick={() => navigate(`/orders/${o.id}`)}
+          onClick={(e) => {
+            e.stopPropagation();
+            navigate(`/orders/${o.id}`);
+          }}
           className="font-mono font-semibold text-brand-600 hover:underline"
         >
           {o.order_number}
         </button>
       ),
     },
-    { key: 'customer_name', header: 'Customer', render: (o) => o.customer_name || '-' },
+    { key: 'customer_name', header: 'Customer', render: (o) => <span className="font-medium text-slate-900">{o.customer_name || '-'}</span> },
     ...(!isSalesmanOnly
       ? [{ key: 'salesman_name', header: 'Salesman', render: (o: SalesOrder) => o.salesman_name || '-' }]
       : []),
@@ -67,6 +73,7 @@ export default function OrderList() {
     {
       key: 'grand_total',
       header: 'Amount',
+      className: 'text-right',
       render: (o) => <span className="font-semibold text-slate-900 tabular-nums">{formatCurrency(o.grand_total)}</span>,
     },
     {
@@ -76,10 +83,19 @@ export default function OrderList() {
     },
     {
       key: 'actions',
-      header: 'Actions',
+      header: 'Action',
+      sortable: false,
+      className: 'text-right',
       render: (o) => (
-        <Button variant="ghost" size="sm" onClick={() => navigate(`/orders/${o.id}`)}>
-          Review
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={(e) => {
+            e.stopPropagation();
+            navigate(`/orders/${o.id}`);
+          }}
+        >
+          {o.status === 'SUBMITTED' || o.status === 'UNDER_REVIEW' ? 'Review' : 'View'}
         </Button>
       ),
     },
@@ -87,56 +103,59 @@ export default function OrderList() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
-            {isSalesmanOnly ? 'My Orders' : 'Sales Orders'}
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {isSalesmanOnly
-              ? 'Track your submitted orders and delivery status'
-              : 'Review incoming orders, verify stock, approve, and invoice'}
-          </p>
-        </div>
-        {canCreate && (
-          <Button onClick={() => navigate('/orders/new')}>
-            New Order
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title={isSalesmanOnly ? 'My Sales Orders' : 'Sales Orders'}
+        subtitle={
+          isSalesmanOnly
+            ? 'Track submitted customer orders, approvals, and dispatch status'
+            : 'Review incoming salesman orders, verify available finished stock, approve, and invoice'
+        }
+        breadcrumbs={[{ label: 'Sales' }, { label: 'Orders' }]}
+        actions={
+          canCreate && (
+            <Button onClick={() => navigate('/orders/new')}>
+              <PlusIcon className="w-4 h-4" />
+              New Order
+            </Button>
+          )
+        }
+      />
 
-      {/* Filter Tabs */}
-      <div className="flex flex-wrap gap-1.5 border-b border-slate-200 pb-2">
-        {TABS.map((tab) => (
-          <button
-            key={tab.key || 'ALL'}
-            type="button"
-            onClick={() => {
-              setStatusTab(tab.key);
+      <FilterBar label="Filter">
+        <div className="flex flex-wrap gap-1.5">
+          {TABS.map((tab) => (
+            <button
+              key={tab.key || 'ALL'}
+              type="button"
+              onClick={() => {
+                setStatusTab(tab.key);
+                setPage(1);
+              }}
+              className={`px-3 py-1.5 rounded text-xs font-semibold transition-colors ${
+                statusTab === tab.key
+                  ? 'bg-brand-600 text-white'
+                  : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        <div className="w-full sm:w-64 md:ml-auto">
+          <SearchInput
+            value={search}
+            onChange={(v) => {
+              setSearch(v);
               setPage(1);
             }}
-            className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
-              statusTab === tab.key
-                ? 'bg-brand-600 text-white'
-                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      <SearchInput
-        value={search}
-        onChange={(v) => {
-          setSearch(v);
-          setPage(1);
-        }}
-        placeholder="Search order number or customer..."
-      />
+            placeholder="Search order # or customer..."
+          />
+        </div>
+      </FilterBar>
 
       {error && (
         <ErrorAlert
+          title="Unable to load sales orders"
           message={getApiErrorMessage(error, 'Failed to load orders')}
           onRetry={() => void refetch()}
         />
@@ -144,11 +163,12 @@ export default function OrderList() {
 
       {!isLoading && items.length === 0 ? (
         <EmptyState
-          title="No orders found"
+          icon={<ShoppingBagIcon className="w-5 h-5" />}
+          title="No orders match the current view"
           description={
             canCreate
-              ? 'Create a new sales order to start the Order-to-Audit workflow.'
-              : 'No orders match the current filter.'
+              ? 'Create a new customer sales order to initiate verification, GST invoicing, and dispatch.'
+              : 'No orders match the selected status or search query.'
           }
           action={canCreate ? { label: 'New Order', onClick: () => navigate('/orders/new') } : undefined}
         />
@@ -161,22 +181,22 @@ export default function OrderList() {
                 key={o.id}
                 type="button"
                 onClick={() => navigate(`/orders/${o.id}`)}
-                className="text-left bg-white rounded-md border border-slate-300/80 p-4 space-y-2 hover:border-brand-300"
+                className="text-left bg-white rounded-md border border-slate-300/80 p-4 space-y-2 hover:border-brand-300 transition-colors"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="font-mono text-xs font-semibold text-brand-600">
                       {o.order_number}
                     </div>
-                    <div className="text-base font-semibold text-slate-900">
+                    <div className="text-sm font-semibold text-slate-900 mt-0.5">
                       {o.customer_name}
                     </div>
                   </div>
                   <OrderStatusBadge status={o.status} />
                 </div>
-                <div className="flex items-center justify-between text-sm pt-1 tabular-nums">
-                  <span className="text-slate-500 text-xs">{formatDate(o.order_date)}</span>
-                  <span className="font-semibold text-slate-900">
+                <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-100 tabular-nums">
+                  <span className="text-slate-500">{formatDate(o.order_date)}</span>
+                  <span className="font-bold text-slate-900 text-sm">
                     {formatCurrency(o.grand_total)}
                   </span>
                 </div>
@@ -185,24 +205,14 @@ export default function OrderList() {
           </div>
 
           <div className="hidden md:block">
-            <Table columns={columns} data={items} loading={isLoading} />
+            <Table
+              columns={columns}
+              data={items}
+              loading={isLoading}
+              onRowClick={(o) => navigate(`/orders/${o.id}`)}
+              pagination={{ page, pageSize: 20, total, onPageChange: setPage }}
+            />
           </div>
-
-          {total > 20 && (
-            <div className="flex items-center justify-between text-sm text-slate-600 tabular-nums">
-              <span>
-                Showing {(page - 1) * 20 + 1}-{Math.min(page * 20, total)} of {total}
-              </span>
-              <div className="flex gap-2">
-                <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-                  Previous
-                </Button>
-                <Button variant="secondary" size="sm" disabled={page * 20 >= total} onClick={() => setPage((p) => p + 1)}>
-                  Next
-                </Button>
-              </div>
-            </div>
-          )}
         </>
       )}
     </div>

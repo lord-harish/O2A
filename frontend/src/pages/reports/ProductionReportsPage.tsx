@@ -8,8 +8,11 @@ import { formatCurrency } from '@/utils/format';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { FilterBar } from '@/components/ui/FilterBar';
 import { DownloadIcon } from '@/components/ui/Icons';
 import { Input } from '@/components/ui/Input';
+import { MetricCard } from '@/components/ui/MetricCard';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { ReportSkeleton } from '@/components/ui/Skeleton';
 
 type ReportTab =
@@ -105,7 +108,7 @@ export default function ProductionReportsPage() {
     { id: 'stock', label: 'Stock Summary' },
     { id: 'production', label: 'Production' },
     { id: 'variance', label: 'Variance' },
-    { id: 'cost', label: 'Costing and Margin' },
+    { id: 'cost', label: 'Costing & Margin' },
     { id: 'payments', label: 'Payments', financeOnly: true },
   ].filter((t) => !t.financeOnly || canFinanceReports) as { id: ReportTab; label: string }[];
 
@@ -121,36 +124,35 @@ export default function ProductionReportsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-300/80">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">Operational and Audit Reports</h1>
-          <p className="text-xs text-slate-600 mt-0.5">
-            Single-source Sales, GST, Purchases, Stock, Production, Costing, and Collections reports
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="secondary" onClick={() => void handleExport('csv')}>
-            <DownloadIcon className="w-3.5 h-3.5" /> CSV
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => void handleExport('xlsx')}>
-            <DownloadIcon className="w-3.5 h-3.5" /> Excel (.xlsx)
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => void handleExport('pdf')}>
-            <DownloadIcon className="w-3.5 h-3.5" /> PDF
-          </Button>
-          {canFinanceReports && (
-            <Button
-              size="sm"
-              onClick={() => {
-                const now = new Date();
-                void financeReportService.downloadAuditPackageZip(now.getFullYear(), now.getMonth() + 1);
-              }}
-            >
-              <DownloadIcon className="w-3.5 h-3.5" /> Monthly ZIP
+      <PageHeader
+        title="Operational and Audit Reports"
+        subtitle="Single-source Sales, GST, Purchases, Stock, Production, Costing, and Collections exports"
+        breadcrumbs={[{ label: 'Reports' }, { label: tabs.find((t) => t.id === tab)?.label || 'Export Center' }]}
+        actions={
+          <>
+            <Button size="sm" variant="secondary" onClick={() => void handleExport('csv')}>
+              <DownloadIcon className="w-3.5 h-3.5" /> CSV
             </Button>
-          )}
-        </div>
-      </div>
+            <Button size="sm" variant="secondary" onClick={() => void handleExport('xlsx')}>
+              <DownloadIcon className="w-3.5 h-3.5" /> Excel (.xlsx)
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => void handleExport('pdf')}>
+              <DownloadIcon className="w-3.5 h-3.5" /> PDF
+            </Button>
+            {canFinanceReports && (
+              <Button
+                size="sm"
+                onClick={() => {
+                  const now = new Date();
+                  void financeReportService.downloadAuditPackageZip(now.getFullYear(), now.getMonth() + 1);
+                }}
+              >
+                <DownloadIcon className="w-3.5 h-3.5" /> Monthly ZIP
+              </Button>
+            )}
+          </>
+        }
+      />
 
       <div className="flex flex-wrap gap-1.5 border-b border-slate-300/80 pb-2">
         {tabs.map((t) => (
@@ -158,7 +160,7 @@ export default function ProductionReportsPage() {
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`px-3 py-1.5 rounded text-xs font-semibold uppercase tracking-wide ${
+            className={`px-3 py-1.5 rounded text-xs font-semibold uppercase tracking-wide transition-colors ${
               tab === t.id
                 ? 'bg-brand-600 text-white'
                 : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-50'
@@ -169,77 +171,77 @@ export default function ProductionReportsPage() {
         ))}
       </div>
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-4">
-          <div className="w-44">
-            <Input label="Date From" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
-          </div>
-          <div className="w-44">
-            <Input label="Date To" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
-          </div>
-          {tab === 'variance' && (
-            <label className="inline-flex items-center gap-2 text-sm text-slate-700 pb-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={flaggedOnly}
-                onChange={(e) => setFlaggedOnly(e.target.checked)}
-                className="rounded border-slate-300 text-brand-600"
-              />
-              Flagged Variances Only
-            </label>
-          )}
+      <FilterBar label="Period">
+        <div className="w-40">
+          <Input label="Date From" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
         </div>
-      </Card>
+        <div className="w-40">
+          <Input label="Date To" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+        </div>
+        {tab === 'variance' && (
+          <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 pt-5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={flaggedOnly}
+              onChange={(e) => setFlaggedOnly(e.target.checked)}
+              className="rounded border-slate-300 text-brand-600"
+            />
+            Flagged Variances Only
+          </label>
+        )}
+      </FilterBar>
 
       {isLoading ? (
         <ReportSkeleton />
       ) : (
-        <Card noPadding>
+        <div className="space-y-4">
           {tab === 'sales' && salesQ.data && (
-            <div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-slate-50 p-4 border-b border-slate-200 tabular-nums">
-                <div>Lines: <strong>{salesQ.data.summary.line_count}</strong></div>
-                <div>Taxable: <strong>{formatCurrency(salesQ.data.summary.taxable_value)}</strong></div>
-                <div>GST: <strong>{formatCurrency(salesQ.data.summary.total_gst)}</strong></div>
-                <div>Gross Total: <strong>{formatCurrency(salesQ.data.summary.gross_total)}</strong></div>
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <MetricCard label="Line Items" value={salesQ.data.summary.line_count} tone="neutral" />
+                <MetricCard label="Taxable Value" value={formatCurrency(salesQ.data.summary.taxable_value)} tone="neutral" />
+                <MetricCard label="Total GST" value={formatCurrency(salesQ.data.summary.total_gst)} tone="brand" />
+                <MetricCard label="Gross Sales" value={formatCurrency(salesQ.data.summary.gross_total)} tone="success" />
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left tabular-nums">
-                  <thead className="text-[11px] uppercase text-slate-600 bg-slate-100 border-b border-slate-200">
-                    <tr>
-                      <th className="px-4 py-2.5">Invoice</th>
-                      <th className="px-4 py-2.5">Date</th>
-                      <th className="px-4 py-2.5">Customer</th>
-                      <th className="px-4 py-2.5">Product</th>
-                      <th className="px-4 py-2.5 text-right">Qty</th>
-                      <th className="px-4 py-2.5 text-right">Taxable</th>
-                      <th className="px-4 py-2.5 text-right">GST</th>
-                      <th className="px-4 py-2.5 text-right">Total</th>
-                      <th className="px-4 py-2.5">Pay Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200">
-                    {salesQ.data.items.map((r: Record<string, unknown>, i: number) => (
-                      <tr key={i}>
-                        <td className="px-4 py-2.5 font-mono font-medium text-brand-600">{String(r.invoice_number)}</td>
-                        <td className="px-4 py-2.5">{String(r.invoice_date)}</td>
-                        <td className="px-4 py-2.5">{String(r.customer_name)}</td>
-                        <td className="px-4 py-2.5">{String(r.product_name)}</td>
-                        <td className="px-4 py-2.5 text-right">{Number(r.quantity)}</td>
-                        <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.taxable_value))}</td>
-                        <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.cgst) + Number(r.sgst) + Number(r.igst))}</td>
-                        <td className="px-4 py-2.5 text-right font-semibold">{formatCurrency(Number(r.total))}</td>
-                        <td className="px-4 py-2.5"><Badge variant="info">{String(r.payment_status)}</Badge></td>
+              <Card noPadding>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm text-left tabular-nums">
+                    <thead className="text-[11px] uppercase text-slate-600 bg-slate-100/90 border-b border-slate-200">
+                      <tr>
+                        <th className="px-4 py-2.5">Invoice</th>
+                        <th className="px-4 py-2.5">Date</th>
+                        <th className="px-4 py-2.5">Customer</th>
+                        <th className="px-4 py-2.5">Product</th>
+                        <th className="px-4 py-2.5 text-right">Qty</th>
+                        <th className="px-4 py-2.5 text-right">Taxable</th>
+                        <th className="px-4 py-2.5 text-right">GST</th>
+                        <th className="px-4 py-2.5 text-right">Total</th>
+                        <th className="px-4 py-2.5">Pay Status</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {salesQ.data.items.map((r: Record<string, unknown>, i: number) => (
+                        <tr key={i} className="hover:bg-slate-50">
+                          <td className="px-4 py-2.5 font-mono font-medium text-brand-600">{String(r.invoice_number)}</td>
+                          <td className="px-4 py-2.5">{String(r.invoice_date)}</td>
+                          <td className="px-4 py-2.5">{String(r.customer_name)}</td>
+                          <td className="px-4 py-2.5">{String(r.product_name)}</td>
+                          <td className="px-4 py-2.5 text-right">{Number(r.quantity)}</td>
+                          <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.taxable_value))}</td>
+                          <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.cgst) + Number(r.sgst) + Number(r.igst))}</td>
+                          <td className="px-4 py-2.5 text-right font-semibold">{formatCurrency(Number(r.total))}</td>
+                          <td className="px-4 py-2.5"><Badge variant="info" dot>{String(r.payment_status)}</Badge></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            </>
           )}
 
           {tab === 'gst' && gstQ.data && (
-            <div>
+            <Card noPadding>
               <div className="px-4 py-2.5 bg-slate-100 border-b border-slate-200 text-xs font-medium text-slate-700">
                 {gstQ.data.disclaimer}
               </div>
@@ -252,7 +254,7 @@ export default function ProductionReportsPage() {
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm text-left tabular-nums">
-                  <thead className="text-[11px] uppercase text-slate-600 bg-slate-100 border-b border-slate-200">
+                  <thead className="text-[11px] uppercase text-slate-600 bg-slate-100/90 border-b border-slate-200">
                     <tr>
                       <th className="px-4 py-2.5">Invoice</th>
                       <th className="px-4 py-2.5">Customer</th>
@@ -268,7 +270,7 @@ export default function ProductionReportsPage() {
                   </thead>
                   <tbody className="divide-y divide-slate-200">
                     {gstQ.data.items.map((r: Record<string, unknown>, i: number) => (
-                      <tr key={i}>
+                      <tr key={i} className="hover:bg-slate-50">
                         <td className="px-4 py-2.5 font-mono font-medium">{String(r.invoice_number)}</td>
                         <td className="px-4 py-2.5">{String(r.customer_name)}</td>
                         <td className="px-4 py-2.5 text-xs font-mono">{String(r.customer_gstin)}</td>
@@ -284,11 +286,11 @@ export default function ProductionReportsPage() {
                   </tbody>
                 </table>
               </div>
-            </div>
+            </Card>
           )}
 
           {tab === 'purchases' && purQ.data && (
-            <div>
+            <Card noPadding>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-slate-50 p-4 border-b border-slate-200 tabular-nums">
                 <div>Purchases: <strong>{purQ.data.summary.total_purchases}</strong></div>
                 <div>Taxable: <strong>{formatCurrency(purQ.data.summary.taxable_purchases)}</strong></div>
@@ -297,7 +299,7 @@ export default function ProductionReportsPage() {
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm text-left tabular-nums">
-                  <thead className="text-[11px] uppercase text-slate-600 bg-slate-100 border-b border-slate-200">
+                  <thead className="text-[11px] uppercase text-slate-600 bg-slate-100/90 border-b border-slate-200">
                     <tr>
                       <th className="px-4 py-2.5">Purchase #</th>
                       <th className="px-4 py-2.5">Date</th>
@@ -310,7 +312,7 @@ export default function ProductionReportsPage() {
                   </thead>
                   <tbody className="divide-y divide-slate-200">
                     {purQ.data.items.map((r: Record<string, unknown>, i: number) => (
-                      <tr key={i}>
+                      <tr key={i} className="hover:bg-slate-50">
                         <td className="px-4 py-2.5 font-mono font-medium">{String(r.purchase_number)}</td>
                         <td className="px-4 py-2.5">{String(r.date)}</td>
                         <td className="px-4 py-2.5">{String(r.supplier_name)}</td>
@@ -323,118 +325,124 @@ export default function ProductionReportsPage() {
                   </tbody>
                 </table>
               </div>
-            </div>
+            </Card>
           )}
 
           {tab === 'stock' && stkQ.data && (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left tabular-nums">
-                <thead className="text-[11px] uppercase text-slate-600 bg-slate-100 border-b border-slate-200">
-                  <tr>
-                    <th className="px-4 py-2.5">Item</th>
-                    <th className="px-4 py-2.5">Type</th>
-                    <th className="px-4 py-2.5 text-right">Opening</th>
-                    <th className="px-4 py-2.5 text-right">Receipts</th>
-                    <th className="px-4 py-2.5 text-right">Prod Issues</th>
-                    <th className="px-4 py-2.5 text-right">Wastage</th>
-                    <th className="px-4 py-2.5 text-right">Sales</th>
-                    <th className="px-4 py-2.5 text-right">Closing</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {stkQ.data.map((r) => (
-                    <tr key={r.item_id}>
-                      <td className="px-4 py-2.5 font-medium">{r.item_name} ({r.unit})</td>
-                      <td className="px-4 py-2.5 text-xs">{r.item_type}</td>
-                      <td className="px-4 py-2.5 text-right">{r.opening}</td>
-                      <td className="px-4 py-2.5 text-right">{r.receipts}</td>
-                      <td className="px-4 py-2.5 text-right">{r.production_issues}</td>
-                      <td className="px-4 py-2.5 text-right">{r.wastage}</td>
-                      <td className="px-4 py-2.5 text-right">{r.sales}</td>
-                      <td className="px-4 py-2.5 text-right font-bold">{r.closing}</td>
+            <Card noPadding>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm text-left tabular-nums">
+                  <thead className="text-[11px] uppercase text-slate-600 bg-slate-100/90 border-b border-slate-200">
+                    <tr>
+                      <th className="px-4 py-2.5">Item</th>
+                      <th className="px-4 py-2.5">Type</th>
+                      <th className="px-4 py-2.5 text-right">Opening</th>
+                      <th className="px-4 py-2.5 text-right">Receipts</th>
+                      <th className="px-4 py-2.5 text-right">Prod Issues</th>
+                      <th className="px-4 py-2.5 text-right">Wastage</th>
+                      <th className="px-4 py-2.5 text-right">Sales</th>
+                      <th className="px-4 py-2.5 text-right">Closing</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {stkQ.data.map((r) => (
+                      <tr key={r.item_id} className="hover:bg-slate-50">
+                        <td className="px-4 py-2.5 font-medium">{r.item_name} ({r.unit})</td>
+                        <td className="px-4 py-2.5 text-xs">{r.item_type}</td>
+                        <td className="px-4 py-2.5 text-right">{r.opening}</td>
+                        <td className="px-4 py-2.5 text-right">{r.receipts}</td>
+                        <td className="px-4 py-2.5 text-right">{r.production_issues}</td>
+                        <td className="px-4 py-2.5 text-right">{r.wastage}</td>
+                        <td className="px-4 py-2.5 text-right">{r.sales}</td>
+                        <td className="px-4 py-2.5 text-right font-bold">{r.closing}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
           )}
 
           {tab === 'production' && prodQ.data && (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left tabular-nums">
-                <thead className="text-[11px] uppercase text-slate-600 bg-slate-100 border-b border-slate-200">
-                  <tr>
-                    <th className="px-4 py-2.5">Production #</th>
-                    <th className="px-4 py-2.5">Date</th>
-                    <th className="px-4 py-2.5">Product</th>
-                    <th className="px-4 py-2.5 text-right">Expected</th>
-                    <th className="px-4 py-2.5 text-right">Good Output</th>
-                    <th className="px-4 py-2.5 text-right">Yield %</th>
-                    <th className="px-4 py-2.5 text-right">Total Cost</th>
-                    <th className="px-4 py-2.5 text-right">Cost / Pkt</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {prodQ.data.map((r: Record<string, unknown>, i: number) => (
-                    <tr key={i}>
-                      <td className="px-4 py-2.5 font-mono font-medium">{String(r.production_number)}</td>
-                      <td className="px-4 py-2.5">{String(r.date)}</td>
-                      <td className="px-4 py-2.5">{String(r.product_name)}</td>
-                      <td className="px-4 py-2.5 text-right">{Number(r.expected_output)}</td>
-                      <td className="px-4 py-2.5 text-right">{Number(r.actual_output)}</td>
-                      <td className="px-4 py-2.5 text-right">{Number(r.yield_percentage)}%</td>
-                      <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.total_cost))}</td>
-                      <td className="px-4 py-2.5 text-right font-semibold">{formatCurrency(Number(r.cost_per_packet))}</td>
+            <Card noPadding>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm text-left tabular-nums">
+                  <thead className="text-[11px] uppercase text-slate-600 bg-slate-100/90 border-b border-slate-200">
+                    <tr>
+                      <th className="px-4 py-2.5">Production #</th>
+                      <th className="px-4 py-2.5">Date</th>
+                      <th className="px-4 py-2.5">Product</th>
+                      <th className="px-4 py-2.5 text-right">Expected</th>
+                      <th className="px-4 py-2.5 text-right">Good Output</th>
+                      <th className="px-4 py-2.5 text-right">Yield %</th>
+                      <th className="px-4 py-2.5 text-right">Total Cost</th>
+                      <th className="px-4 py-2.5 text-right">Cost / Pkt</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {prodQ.data.map((r: Record<string, unknown>, i: number) => (
+                      <tr key={i} className="hover:bg-slate-50">
+                        <td className="px-4 py-2.5 font-mono font-medium">{String(r.production_number)}</td>
+                        <td className="px-4 py-2.5">{String(r.date)}</td>
+                        <td className="px-4 py-2.5">{String(r.product_name)}</td>
+                        <td className="px-4 py-2.5 text-right">{Number(r.expected_output)}</td>
+                        <td className="px-4 py-2.5 text-right">{Number(r.actual_output)}</td>
+                        <td className="px-4 py-2.5 text-right">{Number(r.yield_percentage)}%</td>
+                        <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.total_cost))}</td>
+                        <td className="px-4 py-2.5 text-right font-semibold">{formatCurrency(Number(r.cost_per_packet))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
           )}
 
           {tab === 'variance' && varQ.data && (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left tabular-nums">
-                <thead className="text-[11px] uppercase text-slate-600 bg-slate-100 border-b border-slate-200">
-                  <tr>
-                    <th className="px-4 py-2.5">Production #</th>
-                    <th className="px-4 py-2.5">Product</th>
-                    <th className="px-4 py-2.5">Material</th>
-                    <th className="px-4 py-2.5 text-right">Planned</th>
-                    <th className="px-4 py-2.5 text-right">Actual</th>
-                    <th className="px-4 py-2.5 text-right">Variance %</th>
-                    <th className="px-4 py-2.5">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {varQ.data.map((r: Record<string, unknown>, i: number) => (
-                    <tr key={i}>
-                      <td className="px-4 py-2.5 font-mono font-medium">{String(r.production_number)}</td>
-                      <td className="px-4 py-2.5">{String(r.product_name)}</td>
-                      <td className="px-4 py-2.5">{String(r.material_name)}</td>
-                      <td className="px-4 py-2.5 text-right">{Number(r.planned)} {String(r.unit)}</td>
-                      <td className="px-4 py-2.5 text-right">{Number(r.actual)} {String(r.unit)}</td>
-                      <td className="px-4 py-2.5 text-right">{Number(r.variance_pct)}%</td>
-                      <td className="px-4 py-2.5">
-                        <Badge variant={r.status === 'FLAGGED' ? 'danger' : r.status === 'WARNING' ? 'warning' : 'success'}>
-                          {String(r.status)}
-                        </Badge>
-                      </td>
+            <Card noPadding>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm text-left tabular-nums">
+                  <thead className="text-[11px] uppercase text-slate-600 bg-slate-100/90 border-b border-slate-200">
+                    <tr>
+                      <th className="px-4 py-2.5">Production #</th>
+                      <th className="px-4 py-2.5">Product</th>
+                      <th className="px-4 py-2.5">Material</th>
+                      <th className="px-4 py-2.5 text-right">Planned</th>
+                      <th className="px-4 py-2.5 text-right">Actual</th>
+                      <th className="px-4 py-2.5 text-right">Variance %</th>
+                      <th className="px-4 py-2.5">Status</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {varQ.data.map((r: Record<string, unknown>, i: number) => (
+                      <tr key={i} className="hover:bg-slate-50">
+                        <td className="px-4 py-2.5 font-mono font-medium">{String(r.production_number)}</td>
+                        <td className="px-4 py-2.5">{String(r.product_name)}</td>
+                        <td className="px-4 py-2.5">{String(r.material_name)}</td>
+                        <td className="px-4 py-2.5 text-right">{Number(r.planned)} {String(r.unit)}</td>
+                        <td className="px-4 py-2.5 text-right">{Number(r.actual)} {String(r.unit)}</td>
+                        <td className="px-4 py-2.5 text-right">{Number(r.variance_pct)}%</td>
+                        <td className="px-4 py-2.5">
+                          <Badge dot variant={r.status === 'FLAGGED' ? 'danger' : r.status === 'WARNING' ? 'warning' : 'success'}>
+                            {String(r.status)}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
           )}
 
           {tab === 'cost' && costQ.data && (
-            <div>
+            <Card noPadding>
               <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-xs text-slate-600">
                 Inventory Valuation: <strong>Weighted Average Cost</strong> | Overhead Allocation: <strong>Directly assigned to production run</strong>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm text-left tabular-nums">
-                  <thead className="text-[11px] uppercase text-slate-600 bg-slate-100 border-b border-slate-200">
+                  <thead className="text-[11px] uppercase text-slate-600 bg-slate-100/90 border-b border-slate-200">
                     <tr>
                       <th className="px-4 py-2.5">Production #</th>
                       <th className="px-4 py-2.5">Product</th>
@@ -449,7 +457,7 @@ export default function ProductionReportsPage() {
                   </thead>
                   <tbody className="divide-y divide-slate-200">
                     {costQ.data.map((r: Record<string, unknown>, i: number) => (
-                      <tr key={i}>
+                      <tr key={i} className="hover:bg-slate-50">
                         <td className="px-4 py-2.5 font-mono font-medium">{String(r.production_number)}</td>
                         <td className="px-4 py-2.5">{String(r.product_name)}</td>
                         <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.raw_material_cost))}</td>
@@ -458,7 +466,7 @@ export default function ProductionReportsPage() {
                         <td className="px-4 py-2.5 text-right font-semibold">{formatCurrency(Number(r.total_cost))}</td>
                         <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.cost_per_packet))}</td>
                         <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.selling_price))}</td>
-                        <td className="px-4 py-2.5 text-right font-semibold text-emerald-800">
+                        <td className="px-4 py-2.5 text-right font-semibold text-emerald-700">
                           {formatCurrency(Number(r.margin_per_packet))} ({Number(r.margin_pct)}%)
                         </td>
                       </tr>
@@ -466,11 +474,11 @@ export default function ProductionReportsPage() {
                   </tbody>
                 </table>
               </div>
-            </div>
+            </Card>
           )}
 
           {tab === 'payments' && payQ.data && (
-            <div>
+            <Card noPadding>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-slate-50 p-4 border-b border-slate-200 tabular-nums">
                 <div>Posted Payments: <strong>{payQ.data.summary.payment_count}</strong></div>
                 <div>Collected: <strong>{formatCurrency(payQ.data.summary.total_collected)}</strong></div>
@@ -479,7 +487,7 @@ export default function ProductionReportsPage() {
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm text-left tabular-nums">
-                  <thead className="text-[11px] uppercase text-slate-600 bg-slate-100 border-b border-slate-200">
+                  <thead className="text-[11px] uppercase text-slate-600 bg-slate-100/90 border-b border-slate-200">
                     <tr>
                       <th className="px-4 py-2.5">Payment #</th>
                       <th className="px-4 py-2.5">Date</th>
@@ -493,7 +501,7 @@ export default function ProductionReportsPage() {
                   </thead>
                   <tbody className="divide-y divide-slate-200">
                     {payQ.data.items.map((r: Record<string, unknown>, i: number) => (
-                      <tr key={i}>
+                      <tr key={i} className="hover:bg-slate-50">
                         <td className="px-4 py-2.5 font-mono font-medium">{String(r.payment_number)}</td>
                         <td className="px-4 py-2.5">{String(r.date)}</td>
                         <td className="px-4 py-2.5">{String(r.customer_name)}</td>
@@ -501,15 +509,15 @@ export default function ProductionReportsPage() {
                         <td className="px-4 py-2.5 text-right font-semibold">{formatCurrency(Number(r.amount))}</td>
                         <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.allocated))}</td>
                         <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.unallocated))}</td>
-                        <td className="px-4 py-2.5"><Badge variant="info">{String(r.status)}</Badge></td>
+                        <td className="px-4 py-2.5"><Badge variant="info" dot>{String(r.status)}</Badge></td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            </div>
+            </Card>
           )}
-        </Card>
+        </div>
       )}
     </div>
   );

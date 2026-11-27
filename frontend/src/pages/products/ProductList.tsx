@@ -10,7 +10,10 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorAlert } from '@/components/ui/ErrorAlert';
+import { FilterBar } from '@/components/ui/FilterBar';
+import { LayersIcon, PlusIcon } from '@/components/ui/Icons';
 import { Modal } from '@/components/ui/Modal';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
 import { StatusToggle } from '@/components/ui/StatusToggle';
@@ -98,19 +101,21 @@ export default function ProductList() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">Products</h1>
-          <p className="text-xs text-slate-500 mt-0.5">Finished snack SKUs, pack sizes, HSN codes, and GST rates</p>
-        </div>
-        {isAdmin && (
-          <Button onClick={() => navigate('/products/new')}>
-            Add Product
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title="Products"
+        subtitle="Finished snack SKUs, pack sizes, HSN codes, and GST rates"
+        breadcrumbs={[{ label: 'Inventory' }, { label: 'Products' }]}
+        actions={
+          isAdmin ? (
+            <Button onClick={() => navigate('/products/new')}>
+              <PlusIcon className="w-4 h-4" />
+              Add Product
+            </Button>
+          ) : undefined
+        }
+      />
 
-      <div className="flex flex-wrap gap-3 items-center">
+      <FilterBar label="Filter">
         <SearchInput
           value={search}
           onChange={(v) => {
@@ -133,7 +138,7 @@ export default function ProductList() {
             ]}
           />
         </div>
-      </div>
+      </FilterBar>
 
       {error && (
         <ErrorAlert
@@ -144,6 +149,7 @@ export default function ProductList() {
 
       {!isLoading && items.length === 0 ? (
         <EmptyState
+          icon={<LayersIcon className="w-5 h-5" />}
           title="No products found"
           description="Adjust your search or add a finished good product."
           action={isAdmin ? { label: 'Add Product', onClick: () => navigate('/products/new') } : undefined}

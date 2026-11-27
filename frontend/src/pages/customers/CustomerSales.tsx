@@ -3,10 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import { customerService } from '@/services/customer.service';
 import type { SalesOrder } from '@/types';
 import { formatCurrency, formatDate, getApiErrorMessage } from '@/utils/format';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { ErrorAlert } from '@/components/ui/ErrorAlert';
-import { ChevronLeftIcon } from '@/components/ui/Icons';
+import { CalendarIcon, CreditCardIcon, ShoppingBagIcon } from '@/components/ui/Icons';
+import { MetricCard } from '@/components/ui/MetricCard';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import { DetailSkeleton } from '@/components/ui/Skeleton';
 import { Table, type TableColumn } from '@/components/ui/Table';
 import { OrderStatusBadge } from '@/components/sales/OrderStatusBadge';
@@ -62,42 +63,42 @@ export default function CustomerSales() {
 
   return (
     <div className="space-y-5 max-w-4xl">
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="sm" onClick={() => navigate('/customers')}>
-          <ChevronLeftIcon className="w-4 h-4" />
-          Back
-        </Button>
-        <div>
-          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">{data.customer_name}</h1>
-          <p className="text-xs text-slate-500">
-            {data.customer_code} · {[data.city, data.state].filter(Boolean).join(', ')}
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title={data.customer_name}
+        subtitle={`${data.customer_code} · ${[data.city, data.state].filter(Boolean).join(', ') || 'Customer ledger'}`}
+        breadcrumbs={[
+          { label: 'Sales' },
+          { label: 'Customers', to: '/customers' },
+          { label: 'Sales Summary' },
+        ]}
+        backTo="/customers"
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-nums">
-        <Card>
-          <div className="text-xs font-medium text-slate-500">Orders</div>
-          <div className="text-xl font-semibold text-slate-900 mt-1">{data.order_count}</div>
-        </Card>
-        <Card>
-          <div className="text-xs font-medium text-slate-500">Total Sales</div>
-          <div className="text-xl font-semibold text-brand-600 mt-1">
-            {formatCurrency(data.total_sales)}
-          </div>
-        </Card>
-        <Card>
-          <div className="text-xs font-medium text-slate-500">Last Order</div>
-          <div className="text-xl font-semibold text-slate-900 mt-1">
-            {formatDate(data.last_order_date)}
-          </div>
-        </Card>
+        <MetricCard
+          label="Total Orders"
+          value={data.order_count}
+          icon={<ShoppingBagIcon className="w-4 h-4" />}
+          tone="brand"
+        />
+        <MetricCard
+          label="Total Sales"
+          value={formatCurrency(data.total_sales)}
+          icon={<CreditCardIcon className="w-4 h-4" />}
+          tone="success"
+        />
+        <MetricCard
+          label="Last Order Date"
+          value={formatDate(data.last_order_date)}
+          icon={<CalendarIcon className="w-4 h-4" />}
+        />
       </div>
 
-      <div className="space-y-2">
-        <h2 className="text-base font-semibold text-slate-900">
-          Order History
-        </h2>
+      <div className="space-y-2.5">
+        <SectionHeader
+          title="Order History"
+          subtitle="All sales orders recorded for this customer"
+        />
         <Table
           columns={columns}
           data={data.orders}

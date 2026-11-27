@@ -9,6 +9,9 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorAlert } from '@/components/ui/ErrorAlert';
+import { FilterBar } from '@/components/ui/FilterBar';
+import { ArchiveIcon, PlusIcon } from '@/components/ui/Icons';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
 import { StatusToggle } from '@/components/ui/StatusToggle';
@@ -71,17 +74,19 @@ export default function PackagingMaterialList() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">Packaging Materials</h1>
-          <p className="text-xs text-slate-500 mt-0.5">Pouches, cartons, labels, and stock reorder levels</p>
-        </div>
-        <Button onClick={() => navigate('/packaging-materials/new')}>
-          Add Packaging Material
-        </Button>
-      </div>
+      <PageHeader
+        title="Packaging Materials"
+        subtitle="Pouches, cartons, labels, and stock reorder levels"
+        breadcrumbs={[{ label: 'Inventory' }, { label: 'Packaging Materials' }]}
+        actions={
+          <Button onClick={() => navigate('/packaging-materials/new')}>
+            <PlusIcon className="w-4 h-4" />
+            Add Packaging Material
+          </Button>
+        }
+      />
 
-      <div className="flex flex-wrap gap-3 items-center">
+      <FilterBar label="Filter">
         <SearchInput value={search} onChange={setSearch} placeholder="Search code or name..." />
         <div className="w-40">
           <Select
@@ -94,7 +99,7 @@ export default function PackagingMaterialList() {
             ]}
           />
         </div>
-      </div>
+      </FilterBar>
 
       {error && (
         <ErrorAlert
@@ -105,6 +110,7 @@ export default function PackagingMaterialList() {
 
       {!isLoading && items.length === 0 ? (
         <EmptyState
+          icon={<ArchiveIcon className="w-5 h-5" />}
           title="No packaging materials found"
           description="Add pouches, cartons, labels, and other packaging items."
           action={{ label: 'Add Packaging Material', onClick: () => navigate('/packaging-materials/new') }}

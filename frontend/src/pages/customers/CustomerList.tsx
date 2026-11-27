@@ -11,7 +11,10 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorAlert } from '@/components/ui/ErrorAlert';
+import { FilterBar } from '@/components/ui/FilterBar';
+import { PlusIcon, UsersIcon } from '@/components/ui/Icons';
 import { Modal } from '@/components/ui/Modal';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
 import { StatusToggle } from '@/components/ui/StatusToggle';
@@ -114,19 +117,21 @@ export default function CustomerList() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">Customers</h1>
-          <p className="text-xs text-slate-500 mt-0.5">Retailer and distributor accounts for GST billing</p>
-        </div>
-        {isAdmin && (
-          <Button onClick={() => navigate('/customers/new')}>
-            Add Customer
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title="Customers"
+        subtitle="Retailer and distributor accounts for GST billing"
+        breadcrumbs={[{ label: 'Sales' }, { label: 'Customers' }]}
+        actions={
+          isAdmin ? (
+            <Button onClick={() => navigate('/customers/new')}>
+              <PlusIcon className="w-4 h-4" />
+              Add Customer
+            </Button>
+          ) : undefined
+        }
+      />
 
-      <div className="flex flex-wrap gap-3 items-center">
+      <FilterBar label="Filter">
         <SearchInput
           value={search}
           onChange={(v) => {
@@ -163,7 +168,7 @@ export default function CustomerList() {
             ]}
           />
         </div>
-      </div>
+      </FilterBar>
 
       {error && (
         <ErrorAlert
@@ -174,6 +179,7 @@ export default function CustomerList() {
 
       {!isLoading && items.length === 0 ? (
         <EmptyState
+          icon={<UsersIcon className="w-5 h-5" />}
           title="No customers found"
           description="Adjust your search criteria or add your first customer."
           action={

@@ -6,15 +6,18 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import type { Purchase } from '@/types';
 import { formatCurrency, formatDate, getApiErrorMessage } from '@/utils/format';
+import { OrderStatusBadge } from '@/components/sales/OrderStatusBadge';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorAlert } from '@/components/ui/ErrorAlert';
+import { FilterBar } from '@/components/ui/FilterBar';
+import { PlusIcon, ShoppingBagIcon } from '@/components/ui/Icons';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { Select } from '@/components/ui/Select';
 import { Table, type TableColumn } from '@/components/ui/Table';
-import { OrderStatusBadge } from '@/components/sales/OrderStatusBadge';
 
 export default function PurchaseList() {
   const navigate = useNavigate();
@@ -70,13 +73,17 @@ export default function PurchaseList() {
       header: 'Purchase #',
       render: (p) => <span className="font-mono font-semibold text-slate-900">{p.purchase_number}</span>,
     },
-    { key: 'supplier_name', header: 'Supplier', render: (p) => p.supplier_name || '-' },
+    { key: 'supplier_name', header: 'Supplier', render: (p) => <span className="font-medium text-slate-900">{p.supplier_name || '-'}</span> },
     { key: 'purchase_date', header: 'Date', render: (p) => formatDate(p.purchase_date) },
     {
       key: 'items',
       header: 'Materials',
-      render: (p) =>
-        p.items.map((i) => `${i.material_name}: ${i.quantity} ${i.unit} @ ${formatCurrency(i.unit_price)}`).join(', '),
+      sortable: false,
+      render: (p) => (
+        <span className="text-xs text-slate-700 block max-w-sm truncate">
+          {p.items.map((i) => `${i.material_name}: ${i.quantity} ${i.unit} @ ${formatCurrency(i.unit_price)}`).join(', ')}
+        </span>
+      ),
     },
     {
       key: 'total_amount',
@@ -92,9 +99,11 @@ export default function PurchaseList() {
     {
       key: 'actions',
       header: 'Actions',
+      sortable: false,
+      className: 'text-right',
       render: (p) =>
         canWrite && p.status === 'DRAFT' ? (
-          <div className="flex items-center gap-1.5">
+          <div className="inline-flex items-center gap-1.5">
             <Button size="sm" onClick={() => setPostTarget(p)}>
               Post Receipt
             </Button>
@@ -110,32 +119,34 @@ export default function PurchaseList() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-300/80">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">Purchases and Material Receipts</h1>
-          <p className="text-xs text-slate-600 mt-0.5">
-            Posting a purchase records stock receipts in the ledger and updates Weighted Average Cost
-          </p>
-        </div>
-        {canWrite && (
-          <Button onClick={() => navigate('/purchases/new')}>
-            + New Purchase
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title="Purchases and Material Receipts"
+        subtitle="Posting a purchase records stock receipts in the ledger and updates Weighted Average Cost"
+        breadcrumbs={[{ label: 'Inventory' }, { label: 'Purchases' }]}
+        actions={
+          canWrite && (
+            <Button onClick={() => navigate('/purchases/new')}>
+              <PlusIcon className="w-4 h-4" />
+              New Purchase
+            </Button>
+          )
+        }
+      />
 
-      <div className="w-44">
-        <Select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          placeholder="All Statuses"
-          options={[
-            { value: 'DRAFT', label: 'Draft' },
-            { value: 'POSTED', label: 'Posted' },
-            { value: 'CANCELLED', label: 'Cancelled' },
-          ]}
-        />
-      </div>
+      <FilterBar label="Status">
+        <div className="w-44">
+          <Select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            placeholder="All Statuses"
+            options={[
+              { value: 'DRAFT', label: 'Draft' },
+              { value: 'POSTED', label: 'Posted' },
+              { value: 'CANCELLED', label: 'Cancelled' },
+            ]}
+          />
+        </div>
+      </FilterBar>
 
       {error && (
         <ErrorAlert
@@ -147,9 +158,10 @@ export default function PurchaseList() {
 
       {!isLoading && items.length === 0 ? (
         <EmptyState
+          icon={<ShoppingBagIcon className="w-5 h-5" />}
           title="No purchases recorded"
           description="Record a raw material or packaging purchase to receive stock into the ledger."
-          action={canWrite ? { label: '+ New Purchase', onClick: () => navigate('/purchases/new') } : undefined}
+          action={canWrite ? { label: 'New Purchase', onClick: () => navigate('/purchases/new') } : undefined}
         />
       ) : (
         <Table columns={columns} data={items} loading={isLoading} />

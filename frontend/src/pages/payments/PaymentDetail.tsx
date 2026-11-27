@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { paymentService, receivableService } from '@/services/finance.service';
 import { auditLogService } from '@/services/dashboard.service';
@@ -9,15 +9,18 @@ import { formatCurrency, formatDate, getApiErrorMessage } from '@/utils/format';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { DetailSection } from '@/components/ui/DetailSection';
 import { ErrorAlert } from '@/components/ui/ErrorAlert';
-import { ChevronLeftIcon } from '@/components/ui/Icons';
+import { CheckCircleIcon, ClockIcon, CreditCardIcon } from '@/components/ui/Icons';
 import { Input } from '@/components/ui/Input';
+import { MetricCard } from '@/components/ui/MetricCard';
 import { Modal } from '@/components/ui/Modal';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { DetailSkeleton } from '@/components/ui/Skeleton';
+import { Timeline } from '@/components/ui/Timeline';
 
 export default function PaymentDetail() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
   const { hasRole } = useAuth();
@@ -101,88 +104,91 @@ export default function PaymentDetail() {
 
   return (
     <div className="space-y-5 max-w-4xl">
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-300/80">
-        <div className="flex items-center gap-3">
-          <Button variant="secondary" size="sm" onClick={() => navigate('/payments')}>
-            <ChevronLeftIcon className="w-4 h-4" />
-            Back
-          </Button>
-          <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-xl font-bold text-slate-900 font-mono">{payment.payment_number}</h1>
-              <Badge
-                variant={
-                  payment.status === 'POSTED'
-                    ? 'success'
-                    : payment.status === 'CANCELLED'
-                    ? 'danger'
-                    : 'warning'
-                }
-              >
-                {payment.status}
-              </Badge>
-            </div>
-            <p className="text-xs text-slate-600 mt-0.5">
-              {payment.customer_name} | {formatDate(payment.payment_date)} | {payment.payment_method}
-            </p>
-          </div>
-        </div>
+      <PageHeader
+        title={payment.payment_number}
+        subtitle={`${payment.customer_name} | ${formatDate(payment.payment_date)} | ${payment.payment_method}`}
+        breadcrumbs={[
+          { label: 'Sales', to: '/payments' },
+          { label: 'Payments', to: '/payments' },
+          { label: payment.payment_number },
+        ]}
+        backTo="/payments"
+        badge={
+          <Badge
+            dot
+            variant={
+              payment.status === 'POSTED'
+                ? 'success'
+                : payment.status === 'CANCELLED'
+                ? 'danger'
+                : 'warning'
+            }
+          >
+            {payment.status}
+          </Badge>
+        }
+        actions={
+          <>
+            {isAdmin && payment.status === 'DRAFT' && (
+              <Button onClick={() => postMutation.mutate()} loading={postMutation.isPending}>
+                Post Payment
+              </Button>
+            )}
+            {isAdmin && payment.status === 'POSTED' && payment.unallocated_amount > 0 && (
+              <Button variant="secondary" onClick={() => setAllocOpen(true)}>
+                Allocate Unapplied ({formatCurrency(payment.unallocated_amount)})
+              </Button>
+            )}
+            {isAdmin && payment.status !== 'CANCELLED' && (
+              <Button variant="danger" onClick={() => setCancelOpen(true)}>
+                Reverse / Cancel
+              </Button>
+            )}
+          </>
+        }
+      />
 
-        <div className="flex flex-wrap gap-2">
-          {isAdmin && payment.status === 'DRAFT' && (
-            <Button onClick={() => postMutation.mutate()} loading={postMutation.isPending}>
-              Post Payment
-            </Button>
-          )}
-          {isAdmin && payment.status === 'POSTED' && payment.unallocated_amount > 0 && (
-            <Button variant="secondary" onClick={() => setAllocOpen(true)}>
-              Allocate Unapplied ({formatCurrency(payment.unallocated_amount)})
-            </Button>
-          )}
-          {isAdmin && payment.status !== 'CANCELLED' && (
-            <Button variant="danger" onClick={() => setCancelOpen(true)}>
-              Reverse / Cancel
-            </Button>
-          )}
-        </div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <MetricCard
+          label="Total Payment"
+          value={formatCurrency(payment.amount)}
+          context={payment.payment_method}
+          tone="brand"
+          icon={<CreditCardIcon className="w-4 h-4" />}
+        />
+        <MetricCard
+          label="Allocated"
+          value={formatCurrency(payment.allocated_amount)}
+          context={`${payment.allocations.length} invoice allocation(s)`}
+          tone="success"
+          icon={<CheckCircleIcon className="w-4 h-4" />}
+        />
+        <MetricCard
+          label="Unallocated Balance"
+          value={formatCurrency(payment.unallocated_amount)}
+          context={payment.unallocated_amount > 0 ? 'Available for allocation' : 'Fully applied'}
+          tone={payment.unallocated_amount > 0 ? 'warning' : 'neutral'}
+          icon={<ClockIcon className="w-4 h-4" />}
+        />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-nums">
-        <Card>
-          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Total Payment</div>
-          <div className="text-xl font-bold text-slate-900 mt-1">{formatCurrency(payment.amount)}</div>
-        </Card>
-        <Card>
-          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Allocated</div>
-          <div className="text-xl font-bold text-emerald-800 mt-1">{formatCurrency(payment.allocated_amount)}</div>
-        </Card>
-        <Card>
-          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Unallocated Balance</div>
-          <div className="text-xl font-bold text-amber-800 mt-1">{formatCurrency(payment.unallocated_amount)}</div>
-        </Card>
-      </div>
+      {payment.cancellation_reason && (
+        <ErrorAlert
+          title="Payment Cancelled / Reversed"
+          message={payment.cancellation_reason}
+        />
+      )}
 
-      <Card title="Receipt Metadata">
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
-          <div>
-            <div className="text-xs text-slate-500">Customer</div>
-            <div className="font-medium text-slate-900">{payment.customer_name}</div>
-          </div>
-          <div>
-            <div className="text-xs text-slate-500">Reference / UTR</div>
-            <div className="font-mono text-slate-900">{payment.reference_number || '-'}</div>
-          </div>
-          <div>
-            <div className="text-xs text-slate-500">Bank / Cash Account</div>
-            <div className="font-medium text-slate-900">{payment.bank_cash_account || '-'}</div>
-          </div>
-        </div>
-        {payment.cancellation_reason && (
-          <div className="mt-3 p-3 rounded bg-red-50 border border-red-200 text-red-800 text-xs">
-            Cancelled / Reversed: {payment.cancellation_reason}
-          </div>
-        )}
-      </Card>
+      <DetailSection
+        title="Receipt Metadata"
+        columns={3}
+        fields={[
+          { label: 'Customer', value: payment.customer_name || '-' },
+          { label: 'Reference / UTR', value: payment.reference_number || '-', mono: true },
+          { label: 'Bank / Cash Account', value: payment.bank_cash_account || '-' },
+          ...(payment.notes ? [{ label: 'Notes', value: payment.notes, fullWidth: true }] : []),
+        ]}
+      />
 
       <Card title="Invoice Allocations" noPadding>
         {payment.allocations.length === 0 ? (
@@ -190,7 +196,7 @@ export default function PaymentDetail() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left tabular-nums">
-              <thead className="text-[11px] uppercase text-slate-600 bg-slate-100 border-b border-slate-200">
+              <thead className="text-[11px] uppercase text-slate-600 bg-slate-100/90 border-b border-slate-200">
                 <tr>
                   <th className="px-4 py-2.5">Invoice #</th>
                   <th className="px-4 py-2.5">Invoice Date</th>
@@ -200,7 +206,7 @@ export default function PaymentDetail() {
               </thead>
               <tbody className="divide-y divide-slate-200">
                 {payment.allocations.map((a) => (
-                  <tr key={a.id}>
+                  <tr key={a.id} className="hover:bg-slate-50">
                     <td className="px-4 py-2.5 font-mono font-medium text-brand-600">
                       <Link to={`/invoices/${a.invoice_id}`} className="hover:underline">
                         {a.invoice_number}
@@ -208,7 +214,7 @@ export default function PaymentDetail() {
                     </td>
                     <td className="px-4 py-2.5">{a.invoice_date ? formatDate(a.invoice_date) : '-'}</td>
                     <td className="px-4 py-2.5 text-right">{formatCurrency(a.invoice_total)}</td>
-                    <td className="px-4 py-2.5 text-right font-semibold text-emerald-800">
+                    <td className="px-4 py-2.5 text-right font-semibold text-emerald-700">
                       {formatCurrency(a.allocated_amount)}
                     </td>
                   </tr>
@@ -221,14 +227,14 @@ export default function PaymentDetail() {
 
       {trace && trace.chain.length > 0 && (
         <Card title="Audit Traceability Chain">
-          <div className="flex flex-wrap gap-2">
-            {trace.chain.map((step, i) => (
-              <div key={i} className="px-3 py-2 rounded border border-slate-200 bg-slate-50 text-xs">
-                <div className="text-slate-500">{step.step}</div>
-                <div className="font-semibold text-slate-900">{step.reference}</div>
-              </div>
-            ))}
-          </div>
+          <Timeline
+            steps={trace.chain.map((step) => ({
+              title: step.step,
+              reference: step.reference,
+              status: step.status,
+              done: step.status !== 'DRAFT' && step.status !== 'CANCELLED',
+            }))}
+          />
         </Card>
       )}
 

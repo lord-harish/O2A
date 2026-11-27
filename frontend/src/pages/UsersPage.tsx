@@ -8,8 +8,11 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorAlert } from '@/components/ui/ErrorAlert';
+import { FilterBar } from '@/components/ui/FilterBar';
+import { PlusIcon } from '@/components/ui/Icons';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
 import { StatusToggle } from '@/components/ui/StatusToggle';
@@ -110,21 +113,25 @@ export default function UsersPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">User Management</h1>
-          <p className="text-xs text-slate-500 mt-0.5">Manage role-based accounts and authentication status</p>
-        </div>
-        <Button onClick={() => setModalOpen(true)}>
-          Add User
-        </Button>
-      </div>
-
-      <SearchInput
-        value={search}
-        onChange={setSearch}
-        placeholder="Search users by name or email..."
+      <PageHeader
+        title="User Management"
+        subtitle="Manage role-based accounts and authentication status"
+        breadcrumbs={[{ label: 'Administration' }, { label: 'Users' }]}
+        actions={
+          <Button onClick={() => setModalOpen(true)}>
+            <PlusIcon className="w-4 h-4" />
+            Add User
+          </Button>
+        }
       />
+
+      <FilterBar label="Search">
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search users by name or email..."
+        />
+      </FilterBar>
 
       {error && (
         <ErrorAlert

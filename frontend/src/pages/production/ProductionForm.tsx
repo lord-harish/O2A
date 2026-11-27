@@ -10,11 +10,12 @@ import type { BOM, ProductionRun } from '@/types';
 import { formatCurrency, getApiErrorMessage } from '@/utils/format';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { ChevronLeftIcon } from '@/components/ui/Icons';
+import { FormSection } from '@/components/ui/FormSection';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { Select } from '@/components/ui/Select';
+import { SummaryPanel } from '@/components/ui/SummaryPanel';
 
 interface ConsumptionLine {
   material_type: 'RAW_MATERIAL' | 'PACKAGING';
@@ -64,14 +65,12 @@ export default function ProductionForm() {
   const selectedBom: BOM | undefined = activeBoms.find((b) => b.id === bomId);
   const tolerance = companySettings?.production_variance_tolerance ?? 3;
 
-  // Auto-select first active BOM for the chosen product
   useEffect(() => {
     if (activeBoms.length > 0 && !activeBoms.some((b) => b.id === bomId)) {
       setBomId(activeBoms[0].id);
     }
   }, [activeBoms, bomId]);
 
-  // Populate consumption lines when BOM changes
   useEffect(() => {
     if (!selectedBom) {
       setLines([]);
@@ -113,7 +112,6 @@ export default function ProductionForm() {
     })),
   });
 
-  // Create draft on server so backend computes exact WAC costing & variance before confirm modal
   const prepareMutation = useMutation({
     mutationFn: async () => {
       if (confirmRun) {
@@ -143,24 +141,26 @@ export default function ProductionForm() {
 
   const batchesNum = Number(batchCount) || 1;
   const expectedOutput = selectedBom ? selectedBom.expected_output * batchesNum : 0;
+  const totalDirectOverheads = (Number(labourCost) || 0) + (Number(gasPowerCost) || 0) + (Number(otherOverhead) || 0);
 
   return (
     <div className="space-y-5 max-w-5xl">
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="sm" onClick={() => navigate('/production')}>
-          <ChevronLeftIcon className="w-4 h-4" />
-          Back
-        </Button>
-        <div>
-          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">New Production Run</h1>
-          <p className="text-xs text-slate-500">
-            Select product & BOM, enter actual material consumption, output, wastage, and overheads
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title="New Production Run"
+        subtitle="Select finished product & active BOM, record actual consumption, output yield, and direct overheads"
+        breadcrumbs={[
+          { label: 'Production', to: '/production' },
+          { label: 'Runs', to: '/production' },
+          { label: 'New Run' },
+        ]}
+        backTo="/production"
+      />
 
-      {/* Step 1: Product, BOM & Batches */}
-      <Card title="1. Product, BOM & Batch Count">
+      <FormSection
+        step={1}
+        title="Product, BOM & Batch Count"
+        description="Expected output scales proportionally from BOM recipe"
+      >
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Select
             label="Finished Product *"
@@ -202,11 +202,14 @@ export default function ProductionForm() {
             <span>Valuation Method: <strong>Weighted Average Cost</strong></span>
           </div>
         )}
-      </Card>
+      </FormSection>
 
-      {/* Step 2 & 3: Planned vs Actual Consumption & Damaged Packaging */}
       {lines.length > 0 && (
-        <Card title="2. Planned vs Actual Consumption & Damaged Packaging">
+        <FormSection
+          step={2}
+          title="Planned vs Actual Material Consumption"
+          description="Variances outside tolerance threshold are flagged automatically"
+        >
           <div className="space-y-3">
             {lines.map((line, idx) => {
               const planned = line.planned_per_batch * batchesNum;
@@ -260,89 +263,103 @@ export default function ProductionForm() {
                   </div>
                   <div className="sm:col-span-3 pb-2 text-right tabular-nums">
                     <div className="text-xs text-slate-500">Total: {actualTotal} {line.unit}</div>
-                    <div className={`text-xs font-semibold ${flagged ? 'text-amber-600' : 'text-emerald-600'}`}>
-                      {varPct > 0 ? `+${varPct.toFixed(2)}%` : `${varPct.toFixed(2)}%`}
-                      {flagged ? ' (Flagged)' : ' Normal'}
+                    <div className="mt-1">
+                      <Badge variant={flagged ? 'warning' : 'success'} dot>
+                        {varPct > 0 ? `+${varPct.toFixed(2)}%` : `${varPct.toFixed(2)}%`} {flagged ? 'Flagged' : 'Normal'}
+                      </Badge>
                     </div>
                   </div>
                 </div>
               );
             })}
           </div>
-        </Card>
-      )}
-
-      {/* Step 4 & 5: Output & Overheads */}
-      {selectedBom && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Card title="3. Good Output & Wastage">
-            <div className="space-y-3">
-              <Input
-                label={`Actual Good Output (${selectedBom.output_unit}) *`}
-                type="number"
-                min="1"
-                step="1"
-                value={actualGoodOutput}
-                onChange={(e) => setActualGoodOutput(e.target.value)}
-              />
-              <Input
-                label={`Wastage / Shortfall (${selectedBom.output_unit})`}
-                type="number"
-                min="0"
-                step="1"
-                value={wastageOutput}
-                onChange={(e) => setWastageOutput(e.target.value)}
-              />
-              <Input
-                label="Supervisor Notes"
-                placeholder="Shift or batch notes"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-              />
-            </div>
-          </Card>
-
-          <Card title="4. Direct Overhead Costs">
-            <div className="space-y-3">
-              <Input
-                label="Labour Cost (₹)"
-                type="number"
-                min="0"
-                step="1"
-                value={labourCost}
-                onChange={(e) => setLabourCost(e.target.value)}
-              />
-              <Input
-                label="Gas / Power Cost (₹)"
-                type="number"
-                min="0"
-                step="1"
-                value={gasPowerCost}
-                onChange={(e) => setGasPowerCost(e.target.value)}
-              />
-              <Input
-                label="Other Overhead (₹)"
-                type="number"
-                min="0"
-                step="1"
-                value={otherOverhead}
-                onChange={(e) => setOtherOverhead(e.target.value)}
-              />
-            </div>
-          </Card>
-        </div>
+        </FormSection>
       )}
 
       {selectedBom && (
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => navigate('/production')}>Cancel</Button>
-          <Button loading={prepareMutation.isPending} onClick={() => prepareMutation.mutate()}>
-            Review Variance, Costing & Post
-          </Button>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <FormSection step={3} title="Good Output & Wastage">
+              <div className="space-y-3">
+                <Input
+                  label={`Actual Good Output (${selectedBom.output_unit}) *`}
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={actualGoodOutput}
+                  onChange={(e) => setActualGoodOutput(e.target.value)}
+                />
+                <Input
+                  label={`Wastage / Shortfall (${selectedBom.output_unit})`}
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={wastageOutput}
+                  onChange={(e) => setWastageOutput(e.target.value)}
+                />
+                <Input
+                  label="Supervisor Notes"
+                  placeholder="Shift or batch notes"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                />
+              </div>
+            </FormSection>
+
+            <FormSection step={4} title="Direct Overhead Costs">
+              <div className="space-y-3">
+                <Input
+                  label="Labour Cost (₹)"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={labourCost}
+                  onChange={(e) => setLabourCost(e.target.value)}
+                />
+                <Input
+                  label="Gas / Power Cost (₹)"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={gasPowerCost}
+                  onChange={(e) => setGasPowerCost(e.target.value)}
+                />
+                <Input
+                  label="Other Overhead (₹)"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={otherOverhead}
+                  onChange={(e) => setOtherOverhead(e.target.value)}
+                />
+              </div>
+            </FormSection>
+          </div>
+
+          <div className="lg:col-span-4">
+            <SummaryPanel
+              title="Run Preview"
+              subtitle="Server calculates exact WAC material costs before posting"
+              lines={[
+                { label: 'Expected Output', value: `${expectedOutput} ${selectedBom.output_unit}` },
+                { label: 'Actual Good Output', value: `${actualGoodOutput} ${selectedBom.output_unit}`, tone: 'success' },
+                { label: 'Direct Overheads', value: formatCurrency(totalDirectOverheads), emphasize: true, tone: 'brand' },
+              ]}
+              footer={
+                <div className="flex flex-col gap-2">
+                  <Button loading={prepareMutation.isPending} onClick={() => prepareMutation.mutate()} className="w-full">
+                    Review Variance & Costing
+                  </Button>
+                  <Button variant="secondary" onClick={() => navigate('/production')} className="w-full">
+                    Cancel
+                  </Button>
+                </div>
+              }
+            />
+          </div>
         </div>
       )}
 
-      {/* Server-Computed Confirmation Modal */}
       <Modal
         isOpen={Boolean(confirmRun)}
         onClose={() => setConfirmRun(null)}
@@ -366,7 +383,7 @@ export default function ProductionForm() {
                   <span className={confirmRun.yield_flagged ? 'text-amber-700' : 'text-slate-900'}>
                     {confirmRun.yield_variance_pct}%
                   </span>
-                  {confirmRun.yield_flagged && <Badge variant="warning">Flagged</Badge>}
+                  {confirmRun.yield_flagged && <Badge variant="warning" dot>Flagged</Badge>}
                 </div>
               </div>
               <div>

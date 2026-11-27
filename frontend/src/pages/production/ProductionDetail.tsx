@@ -1,24 +1,33 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { inventoryService, productionService } from '@/services/production.service';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { formatCurrency, formatDate, formatDateTime, getApiErrorMessage } from '@/utils/format';
+import { OrderStatusBadge } from '@/components/sales/OrderStatusBadge';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { DetailSection } from '@/components/ui/DetailSection';
 import { ErrorAlert } from '@/components/ui/ErrorAlert';
-import { ChevronLeftIcon } from '@/components/ui/Icons';
+import {
+  AlertTriangleIcon,
+  CheckCircleIcon,
+  CreditCardIcon,
+  FactoryIcon,
+  LayersIcon,
+} from '@/components/ui/Icons';
 import { Input } from '@/components/ui/Input';
+import { MetricCard } from '@/components/ui/MetricCard';
 import { Modal } from '@/components/ui/Modal';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { DetailSkeleton } from '@/components/ui/Skeleton';
-import { OrderStatusBadge } from '@/components/sales/OrderStatusBadge';
+import { SummaryPanel } from '@/components/ui/SummaryPanel';
 
 export default function ProductionDetail() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
   const { hasAnyRole } = useAuth();
@@ -83,106 +92,158 @@ export default function ProductionDetail() {
 
   return (
     <div className="space-y-5 max-w-5xl">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={() => navigate('/production')}>
-            <ChevronLeftIcon className="w-4 h-4" />
-            Back
-          </Button>
-          <div>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-xl font-semibold text-slate-900 font-mono">
-                {run.production_number}
-              </h1>
-              <OrderStatusBadge status={run.status} />
-              {run.yield_flagged && (
-                <Badge variant="warning">Yield Variance {run.yield_variance_pct}%</Badge>
-              )}
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {run.product_name} · BOM {run.bom_code} (v{run.bom_version}) · Date: {formatDate(run.production_date)}
-            </p>
+      <PageHeader
+        title={run.production_number}
+        subtitle={`${run.product_name} | BOM ${run.bom_code} (v${run.bom_version}) | Date: ${formatDate(run.production_date)}`}
+        breadcrumbs={[
+          { label: 'Production', to: '/production' },
+          { label: 'Runs', to: '/production' },
+          { label: run.production_number },
+        ]}
+        backTo="/production"
+        badge={
+          <div className="flex items-center gap-1.5">
+            <OrderStatusBadge status={run.status} />
+            {run.yield_flagged && (
+              <Badge variant="warning" dot>
+                Yield Variance {run.yield_variance_pct}%
+              </Badge>
+            )}
           </div>
+        }
+        actions={
+          canWrite ? (
+            <>
+              {run.status === 'DRAFT' && (
+                <Button onClick={() => setPostDialogOpen(true)}>
+                  Post Production Run
+                </Button>
+              )}
+              {run.status !== 'CANCELLED' && (
+                <Button variant="danger" onClick={() => setCancelModalOpen(true)}>
+                  {run.status === 'POSTED' ? 'Reverse / Cancel' : 'Cancel'}
+                </Button>
+              )}
+            </>
+          ) : undefined
+        }
+      />
+
+      {/* Output & Yield KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <MetricCard
+          label="Expected Output"
+          value={`${run.planned_output} ${run.output_unit}`}
+          context={`${run.batch_count} BOM batch(es)`}
+          tone="neutral"
+          icon={<LayersIcon className="w-4 h-4" />}
+        />
+        <MetricCard
+          label="Actual Good Output"
+          value={`${run.actual_good_output} ${run.output_unit}`}
+          context={`Wastage: ${run.wastage_output} ${run.output_unit}`}
+          tone="success"
+          icon={<CheckCircleIcon className="w-4 h-4" />}
+        />
+        <MetricCard
+          label="Yield & Variance"
+          value={`${run.yield_percentage}%`}
+          delta={`${run.yield_variance_pct > 0 ? '+' : ''}${run.yield_variance_pct}%`}
+          deltaTone={run.yield_flagged ? 'negative' : 'positive'}
+          context={run.yield_flagged ? 'Exceeded tolerance threshold' : 'Within BOM tolerance'}
+          tone={run.yield_flagged ? 'warning' : 'success'}
+          icon={run.yield_flagged ? <AlertTriangleIcon className="w-4 h-4" /> : <FactoryIcon className="w-4 h-4" />}
+        />
+        <MetricCard
+          label="Cost / Good Packet"
+          value={formatCurrency(run.cost_per_packet)}
+          context={`Method: ${run.valuation_method}`}
+          tone="brand"
+          icon={<CreditCardIcon className="w-4 h-4" />}
+        />
+      </div>
+
+      {/* Planned vs Actual Consumption Visual + Table */}
+      <Card
+        title="Material Consumption: Planned vs Actual & Variance"
+        subtitle="BOM planned quantities compared with actual material usage and wastage"
+        noPadding
+      >
+        <div className="p-5 border-b border-slate-200 bg-slate-50/50 space-y-3">
+          {run.consumptions.map((c) => {
+            const maxVal = Math.max(0.01, c.planned_quantity, c.total_consumed);
+            const planW = (c.planned_quantity / maxVal) * 100;
+            const actualW = (c.total_consumed / maxVal) * 100;
+            return (
+              <div key={`bar-${c.id}`} className="space-y-1 text-xs tabular-nums">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-slate-900">{c.material_name}</span>
+                    <Badge variant={c.material_type === 'RAW_MATERIAL' ? 'warning' : 'info'}>
+                      {c.material_type === 'RAW_MATERIAL' ? 'Raw' : 'Pkg'}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-slate-500">
+                      Plan {c.planned_quantity} {c.unit}
+                    </span>
+                    <span className="font-semibold text-slate-900">
+                      Actual {c.total_consumed} {c.unit}
+                    </span>
+                    <Badge variant={c.is_flagged ? 'warning' : 'default'} dot={c.is_flagged}>
+                      {c.variance_percentage > 0 ? `+${c.variance_percentage}%` : `${c.variance_percentage}%`}
+                    </Badge>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="h-1.5 bg-slate-200 rounded overflow-hidden">
+                    <div className="h-full bg-slate-400 rounded" style={{ width: `${planW}%` }} />
+                  </div>
+                  <div className="h-1.5 bg-slate-200 rounded overflow-hidden">
+                    <div
+                      className={`h-full rounded ${c.is_flagged ? 'bg-amber-500' : 'bg-brand-600'}`}
+                      style={{ width: `${actualW}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
 
-        {canWrite && (
-          <div className="flex gap-2">
-            {run.status === 'DRAFT' && (
-              <Button onClick={() => setPostDialogOpen(true)}>
-                Post Production Run
-              </Button>
-            )}
-            {run.status !== 'CANCELLED' && (
-              <Button variant="danger" onClick={() => setCancelModalOpen(true)}>
-                {run.status === 'POSTED' ? 'Reverse / Cancel' : 'Cancel'}
-              </Button>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Output & Yield Summary */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 tabular-nums">
-        <Card>
-          <div className="text-xs font-medium text-slate-500">Expected Output</div>
-          <div className="text-xl font-semibold text-slate-900 mt-1">{run.planned_output} {run.output_unit}</div>
-        </Card>
-        <Card>
-          <div className="text-xs font-medium text-slate-500">Actual Good Output</div>
-          <div className="text-xl font-semibold text-emerald-700 mt-1">{run.actual_good_output} {run.output_unit}</div>
-        </Card>
-        <Card>
-          <div className="text-xs font-medium text-slate-500">Yield & Variance</div>
-          <div className="text-xl font-semibold mt-1 flex items-center gap-1.5 flex-wrap">
-            <span>{run.yield_percentage}%</span>
-            <span className={`text-sm ${run.yield_flagged ? 'text-amber-600' : 'text-slate-500'}`}>
-              ({run.yield_variance_pct}%)
-            </span>
-            {run.yield_flagged && <Badge variant="warning">Flagged</Badge>}
-          </div>
-        </Card>
-        <Card>
-          <div className="text-xs font-medium text-slate-500">Cost / Good Packet</div>
-          <div className="text-xl font-semibold text-brand-600 mt-1">{formatCurrency(run.cost_per_packet)}</div>
-        </Card>
-      </div>
-
-      {/* Material Consumption & Variance */}
-      <Card title="Planned vs Actual Material Consumption & Variance">
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left border-collapse tabular-nums">
             <thead>
-              <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
-                <th className="py-2 pr-4">Material</th>
-                <th className="py-2 px-3">Type</th>
-                <th className="py-2 px-3 text-right">Planned</th>
-                <th className="py-2 px-3 text-right">Used</th>
-                <th className="py-2 px-3 text-right">Damaged</th>
-                <th className="py-2 px-3 text-right">Total Consumed</th>
-                <th className="py-2 px-3 text-right">Variance %</th>
-                <th className="py-2 pl-3 text-right">Cost</th>
+              <tr className="bg-slate-100/90 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-600">
+                <th className="px-4 py-2.5">Material</th>
+                <th className="px-3 py-2.5">Type</th>
+                <th className="px-3 py-2.5 text-right">Planned</th>
+                <th className="px-3 py-2.5 text-right">Used</th>
+                <th className="px-3 py-2.5 text-right">Damaged</th>
+                <th className="px-3 py-2.5 text-right">Total Consumed</th>
+                <th className="px-3 py-2.5 text-right">Variance %</th>
+                <th className="px-4 py-2.5 text-right">Cost</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-200">
               {run.consumptions.map((c) => (
-                <tr key={c.id}>
-                  <td className="py-2.5 pr-4 font-medium text-slate-900">{c.material_name}</td>
-                  <td className="py-2.5 px-3">
+                <tr key={c.id} className="hover:bg-slate-50">
+                  <td className="px-4 py-2.5 font-medium text-slate-900">{c.material_name}</td>
+                  <td className="px-3 py-2.5">
                     <Badge variant={c.material_type === 'RAW_MATERIAL' ? 'warning' : 'info'}>
                       {c.material_type === 'RAW_MATERIAL' ? 'Raw' : 'Packaging'}
                     </Badge>
                   </td>
-                  <td className="py-2.5 px-3 text-right">{c.planned_quantity} {c.unit}</td>
-                  <td className="py-2.5 px-3 text-right">{c.actual_quantity} {c.unit}</td>
-                  <td className="py-2.5 px-3 text-right text-red-600">{c.damaged_quantity} {c.unit}</td>
-                  <td className="py-2.5 px-3 text-right font-semibold">{c.total_consumed} {c.unit}</td>
-                  <td className="py-2.5 px-3 text-right">
-                    <Badge variant={c.is_flagged ? 'warning' : 'default'}>
+                  <td className="px-3 py-2.5 text-right">{c.planned_quantity} {c.unit}</td>
+                  <td className="px-3 py-2.5 text-right">{c.actual_quantity} {c.unit}</td>
+                  <td className="px-3 py-2.5 text-right text-red-600">{c.damaged_quantity} {c.unit}</td>
+                  <td className="px-3 py-2.5 text-right font-semibold">{c.total_consumed} {c.unit}</td>
+                  <td className="px-3 py-2.5 text-right">
+                    <Badge variant={c.is_flagged ? 'warning' : 'default'} dot={c.is_flagged}>
                       {c.variance_percentage > 0 ? `+${c.variance_percentage}%` : `${c.variance_percentage}%`}
-                      {c.is_flagged ? ' Flagged' : ''}
                     </Badge>
                   </td>
-                  <td className="py-2.5 pl-3 text-right font-semibold">{formatCurrency(c.total_cost)}</td>
+                  <td className="px-4 py-2.5 text-right font-semibold">{formatCurrency(c.total_cost)}</td>
                 </tr>
               ))}
             </tbody>
@@ -190,49 +251,65 @@ export default function ProductionDetail() {
         </div>
       </Card>
 
-      {/* Production Cost Breakdown */}
-      <Card title="Production Costing">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
-          <div className="space-y-2">
-            <div className="flex justify-between"><span className="text-slate-500">Inventory Valuation</span><span className="font-medium">{run.valuation_method}</span></div>
-            <div className="flex justify-between"><span className="text-slate-500">Overhead Allocation</span><span className="font-medium">Directly assigned to production run</span></div>
-            {run.posted_at && (
-              <div className="flex justify-between"><span className="text-slate-500">Posted At</span><span>{formatDateTime(run.posted_at)}</span></div>
-            )}
-          </div>
-          <div className="space-y-1.5 bg-slate-50 p-4 rounded-md border border-slate-200 tabular-nums">
-            <div className="flex justify-between"><span className="text-slate-600">Raw Materials</span><span className="font-medium">{formatCurrency(run.total_material_cost)}</span></div>
-            <div className="flex justify-between"><span className="text-slate-600">Packaging Materials</span><span className="font-medium">{formatCurrency(run.total_packaging_cost)}</span></div>
-            <div className="flex justify-between"><span className="text-slate-600">Labour Cost</span><span className="font-medium">{formatCurrency(run.cost_details?.labour_cost ?? 0)}</span></div>
-            <div className="flex justify-between"><span className="text-slate-600">Gas / Power</span><span className="font-medium">{formatCurrency((run.cost_details?.gas_cost ?? 0) + (run.cost_details?.power_cost ?? 0))}</span></div>
-            <div className="flex justify-between"><span className="text-slate-600">Other Overhead</span><span className="font-medium">{formatCurrency(run.cost_details?.other_overhead ?? 0)}</span></div>
-            <div className="flex justify-between pt-2 border-t border-slate-300 font-semibold text-base">
-              <span>Total Production Cost</span>
-              <span className="text-brand-600">{formatCurrency(run.total_production_cost)}</span>
-            </div>
-            <div className="flex justify-between text-xs text-slate-600">
-              <span>Cost per Good Packet ({run.actual_good_output} pkts)</span>
-              <span className="font-semibold text-slate-900">{formatCurrency(run.cost_per_packet)}</span>
-            </div>
-          </div>
+      {/* Metadata + Cost Summary Panel */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div className="lg:col-span-6">
+          <DetailSection
+            title="Batch Specification & Valuation"
+            fields={[
+              { label: 'BOM Reference', value: `${run.bom_code} (v${run.bom_version})`, mono: true },
+              { label: 'Valuation Method', value: run.valuation_method },
+              { label: 'Overhead Allocation', value: 'Direct batch assignment' },
+              { label: 'Posted Timestamp', value: run.posted_at ? formatDateTime(run.posted_at) : 'Draft (Not Posted)' },
+              ...(run.notes ? [{ label: 'Supervisor Notes', value: run.notes, fullWidth: true }] : []),
+            ]}
+          />
         </div>
-      </Card>
+
+        <div className="lg:col-span-6">
+          <SummaryPanel
+            title="Batch Production Costing"
+            subtitle={`Calculated over ${run.actual_good_output} good packets`}
+            lines={[
+              { label: 'Raw Materials Cost', value: formatCurrency(run.total_material_cost) },
+              { label: 'Packaging Materials Cost', value: formatCurrency(run.total_packaging_cost) },
+              { label: 'Labour Cost', value: formatCurrency(run.cost_details?.labour_cost ?? 0) },
+              {
+                label: 'Gas / Power Overhead',
+                value: formatCurrency((run.cost_details?.gas_cost ?? 0) + (run.cost_details?.power_cost ?? 0)),
+              },
+              { label: 'Other Overhead', value: formatCurrency(run.cost_details?.other_overhead ?? 0) },
+              {
+                label: 'Total Production Cost',
+                value: formatCurrency(run.total_production_cost),
+                emphasize: true,
+                tone: 'brand',
+              },
+              {
+                label: `Cost per Good Packet (${run.actual_good_output} pkts)`,
+                value: formatCurrency(run.cost_per_packet),
+                tone: 'success',
+              },
+            ]}
+          />
+        </div>
+      </div>
 
       {/* Ledger Movements */}
       {run.status === 'POSTED' && runMovements.length > 0 && (
-        <Card title="Generated Stock Ledger Movements">
-          <div className="space-y-2 text-xs">
+        <Card title="Generated Stock Ledger Movements" noPadding>
+          <div className="divide-y divide-slate-200 text-xs tabular-nums">
             {runMovements.map((m) => (
-              <div key={m.id} className="flex items-center justify-between py-1.5 border-b border-slate-100">
+              <div key={m.id} className="px-5 py-2.5 flex items-center justify-between">
                 <div>
                   <span className="font-semibold text-slate-900">{m.item_name}</span>
                   <span className="ml-2 text-slate-500">({m.movement_type})</span>
                 </div>
                 <div className="font-mono font-semibold">
                   {m.qty_in > 0 ? (
-                    <span className="text-emerald-600">+{m.qty_in} {m.unit}</span>
+                    <span className="text-emerald-700">+{m.qty_in} {m.unit}</span>
                   ) : (
-                    <span className="text-red-600">-{m.qty_out} {m.unit}</span>
+                    <span className="text-red-700">-{m.qty_out} {m.unit}</span>
                   )}
                 </div>
               </div>

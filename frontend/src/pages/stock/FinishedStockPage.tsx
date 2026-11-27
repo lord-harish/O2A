@@ -8,8 +8,11 @@ import type { FinishedGoodStockSummary, StockMovement } from '@/types';
 import { formatDateTime, getApiErrorMessage } from '@/utils/format';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { PlusIcon } from '@/components/ui/Icons';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Select } from '@/components/ui/Select';
 import { Table, type TableColumn } from '@/components/ui/Table';
 
@@ -64,7 +67,7 @@ export default function FinishedStockPage() {
 
   const summaryCols: TableColumn<FinishedGoodStockSummary>[] = [
     { key: 'product_code', header: 'Code', render: (s) => <span className="font-mono font-medium">{s.product_code}</span> },
-    { key: 'product_name', header: 'Product' },
+    { key: 'product_name', header: 'Product', render: (s) => <span className="font-medium text-slate-900">{s.product_name}</span> },
     { key: 'pack_size', header: 'Pack Size', render: (s) => s.pack_size || '-' },
     { key: 'on_hand', header: 'On Hand', className: 'text-right', render: (s) => <span className="font-semibold">{s.on_hand}</span> },
     { key: 'reserved', header: 'Reserved (Orders)', className: 'text-right', render: (s) => s.reserved },
@@ -72,23 +75,23 @@ export default function FinishedStockPage() {
       key: 'available',
       header: 'Available',
       className: 'text-right',
-      render: (s) => <Badge variant={s.available > 0 ? 'success' : 'danger'}>{s.available}</Badge>,
+      render: (s) => <Badge dot variant={s.available > 0 ? 'success' : 'danger'}>{s.available}</Badge>,
     },
   ];
 
   const movementCols: TableColumn<StockMovement>[] = [
-    { key: 'created_at', header: 'Timestamp', render: (m) => formatDateTime(m.created_at) },
+    { key: 'created_at', header: 'Timestamp', render: (m) => <span className="font-mono text-xs">{formatDateTime(m.created_at)}</span> },
     {
       key: 'movement_type',
       header: 'Type',
-      render: (m) => <Badge variant={m.quantity < 0 ? 'warning' : 'success'}>{m.movement_type}</Badge>,
+      render: (m) => <Badge dot variant={m.quantity < 0 ? 'warning' : 'success'}>{m.movement_type}</Badge>,
     },
     {
       key: 'quantity',
       header: 'Quantity',
       className: 'text-right',
       render: (m) => (
-        <span className={`font-mono font-semibold ${m.quantity < 0 ? 'text-red-700' : 'text-emerald-800'}`}>
+        <span className={`font-mono font-semibold ${m.quantity < 0 ? 'text-red-700' : 'text-emerald-700'}`}>
           {m.quantity > 0 ? `+${m.quantity}` : m.quantity} {m.unit}
         </span>
       ),
@@ -99,33 +102,33 @@ export default function FinishedStockPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-300/80">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">Finished Goods Stock Ledger</h1>
-          <p className="text-xs text-slate-600 mt-0.5">
-            Balances are calculated exclusively from traceable ledger movements
-          </p>
-        </div>
-        {isAdmin && (
-          <Button
-            onClick={() => {
-              const firstProd = productsData?.items?.[0]?.id || '';
-              if (!productId && firstProd) setProductId(firstProd);
-              setModalOpen(true);
-            }}
-          >
-            + Record Stock Movement
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title="Finished Goods Stock Ledger"
+        subtitle="Balances are computed exclusively from traceable ledger movements"
+        breadcrumbs={[{ label: 'Production' }, { label: 'Finished Goods' }]}
+        actions={
+          isAdmin && (
+            <Button
+              onClick={() => {
+                const firstProd = productsData?.items?.[0]?.id || '';
+                if (!productId && firstProd) setProductId(firstProd);
+                setModalOpen(true);
+              }}
+            >
+              <PlusIcon className="w-4 h-4" />
+              Record Stock Movement
+            </Button>
+          )
+        }
+      />
 
-      <div className="space-y-2">
-        <h2 className="text-sm font-semibold text-slate-900 uppercase tracking-wide">Current Finished Goods Balances</h2>
+      <div className="space-y-2.5">
+        <SectionHeader title="Current Finished Goods Balances" />
         <Table columns={summaryCols} data={stockList ?? []} loading={loadingStock} rowKey={(r) => r.product_id} />
       </div>
 
-      <div className="space-y-2">
-        <h2 className="text-sm font-semibold text-slate-900 uppercase tracking-wide">Recent Stock Movements</h2>
+      <div className="space-y-2.5">
+        <SectionHeader title="Recent Stock Movements" />
         <Table
           columns={movementCols}
           data={movementsData?.items ?? []}

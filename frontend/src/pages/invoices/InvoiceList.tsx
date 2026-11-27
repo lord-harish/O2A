@@ -5,14 +5,16 @@ import { invoiceService } from '@/services/sales.service';
 import { useToast } from '@/contexts/ToastContext';
 import type { Invoice } from '@/types';
 import { formatCurrency, formatDate, getApiErrorMessage } from '@/utils/format';
+import { OrderStatusBadge } from '@/components/sales/OrderStatusBadge';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorAlert } from '@/components/ui/ErrorAlert';
-import { DownloadIcon } from '@/components/ui/Icons';
+import { FilterBar } from '@/components/ui/FilterBar';
+import { DownloadIcon, FileTextIcon } from '@/components/ui/Icons';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
 import { Table, type TableColumn } from '@/components/ui/Table';
-import { OrderStatusBadge } from '@/components/sales/OrderStatusBadge';
 
 export default function InvoiceList() {
   const navigate = useNavigate();
@@ -56,20 +58,32 @@ export default function InvoiceList() {
       render: (inv) => (
         <button
           type="button"
-          onClick={() => navigate(`/invoices/${inv.id}`)}
+          onClick={(e) => {
+            e.stopPropagation();
+            navigate(`/invoices/${inv.id}`);
+          }}
           className="font-mono font-semibold text-brand-600 hover:underline"
         >
           {inv.invoice_number}
         </button>
       ),
     },
-    { key: 'customer_name', header: 'Customer', render: (inv) => inv.customer_name || '-' },
-    { key: 'order_number', header: 'Order', render: (inv) => <span className="font-mono text-xs">{inv.order_number || '-'}</span> },
+    {
+      key: 'customer_name',
+      header: 'Customer',
+      render: (inv) => <span className="font-medium text-slate-900">{inv.customer_name || '-'}</span>,
+    },
+    {
+      key: 'order_number',
+      header: 'Order',
+      render: (inv) => <span className="font-mono text-xs">{inv.order_number || '-'}</span>,
+    },
     { key: 'invoice_date', header: 'Date', render: (inv) => formatDate(inv.invoice_date) },
     { key: 'place_of_supply', header: 'Place of Supply' },
     {
       key: 'grand_total',
       header: 'Total',
+      className: 'text-right',
       render: (inv) => <span className="font-semibold tabular-nums">{formatCurrency(inv.grand_total)}</span>,
     },
     {
@@ -80,9 +94,11 @@ export default function InvoiceList() {
     {
       key: 'actions',
       header: 'Actions',
+      sortable: false,
+      className: 'text-right',
       render: (inv) => (
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" onClick={() => navigate(`/invoices/${inv.id}`)}>
+        <div className="inline-flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+          <Button variant="secondary" size="sm" onClick={() => navigate(`/invoices/${inv.id}`)}>
             View
           </Button>
           <Button variant="ghost" size="sm" onClick={() => void handleDownloadPdf(inv)} title="Download PDF">
@@ -96,15 +112,16 @@ export default function InvoiceList() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-semibold text-slate-900 tracking-tight">GST Invoices</h1>
-        <p className="text-xs text-slate-500 mt-0.5">
-          Generated from approved sales orders with financial-year sequential numbering
-        </p>
-      </div>
+      <PageHeader
+        title="GST Invoices"
+        subtitle="Generated from approved sales orders with financial-year sequential numbering"
+        breadcrumbs={[{ label: 'Sales' }, { label: 'Invoices' }]}
+      />
 
-      <div className="flex flex-wrap gap-3">
-        <SearchInput value={search} onChange={setSearch} placeholder="Search invoice number..." />
+      <FilterBar label="Filter">
+        <div className="w-full sm:w-64">
+          <SearchInput value={search} onChange={setSearch} placeholder="Search invoice number..." />
+        </div>
         <div className="w-40">
           <Select
             value={statusFilter}
@@ -116,10 +133,11 @@ export default function InvoiceList() {
             ]}
           />
         </div>
-      </div>
+      </FilterBar>
 
       {error && (
         <ErrorAlert
+          title="Unable to load invoices"
           message={getApiErrorMessage(error, 'Failed to load invoices')}
           onRetry={() => void refetch()}
         />
@@ -127,11 +145,18 @@ export default function InvoiceList() {
 
       {!isLoading && items.length === 0 ? (
         <EmptyState
+          icon={<FileTextIcon className="w-5 h-5" />}
           title="No invoices generated"
-          description="Approve a sales order and generate its GST invoice."
+          description="Approve a sales order and generate its tax invoice to see billing documents here."
+          action={{ label: 'View Sales Orders', onClick: () => navigate('/orders') }}
         />
       ) : (
-        <Table columns={columns} data={items} loading={isLoading} />
+        <Table
+          columns={columns}
+          data={items}
+          loading={isLoading}
+          onRowClick={(inv) => navigate(`/invoices/${inv.id}`)}
+        />
       )}
     </div>
   );

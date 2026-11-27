@@ -7,7 +7,16 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ErrorAlert } from '@/components/ui/ErrorAlert';
-import { DownloadIcon } from '@/components/ui/Icons';
+import { FilterBar } from '@/components/ui/FilterBar';
+import {
+  CheckCircleIcon,
+  CreditCardIcon,
+  DownloadIcon,
+  FactoryIcon,
+  ShoppingBagIcon,
+} from '@/components/ui/Icons';
+import { MetricCard } from '@/components/ui/MetricCard';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { Select } from '@/components/ui/Select';
 import { ReportSkeleton } from '@/components/ui/Skeleton';
 
@@ -37,22 +46,20 @@ export default function MonthEndPage() {
 
   return (
     <div className="space-y-5 max-w-5xl">
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-300/80">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">Month-End Audit and Export Package</h1>
-          <p className="text-xs text-slate-600 mt-0.5">
-            Period reconciliation checklist and 12-report ZIP bundle (Excel and PDF)
-          </p>
-        </div>
+      <PageHeader
+        title="Month-End Audit and Export Package"
+        subtitle="Period closing checklist and 12-report ZIP bundle (Excel and PDF)"
+        breadcrumbs={[{ label: 'Audit' }, { label: 'Month-End' }]}
+        actions={
+          <Button loading={downloading} onClick={() => void handleDownloadPackage()}>
+            <DownloadIcon className="w-4 h-4" />
+            Generate Monthly Audit Package (.zip)
+          </Button>
+        }
+      />
 
-        <Button loading={downloading} onClick={() => void handleDownloadPackage()}>
-          <DownloadIcon className="w-4 h-4" />
-          Generate Monthly Audit Package (.zip)
-        </Button>
-      </div>
-
-      <Card>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-md">
+      <FilterBar label="Period">
+        <div className="w-44">
           <Select
             label="Month"
             value={String(month)}
@@ -72,6 +79,8 @@ export default function MonthEndPage() {
               { value: '12', label: 'December' },
             ]}
           />
+        </div>
+        <div className="w-32">
           <Select
             label="Year"
             value={String(year)}
@@ -79,7 +88,7 @@ export default function MonthEndPage() {
             options={[2025, 2026, 2027].map((y) => ({ value: String(y), label: String(y) }))}
           />
         </div>
-      </Card>
+      </FilterBar>
 
       {isLoading && <ReportSkeleton />}
       {error && (
@@ -92,35 +101,40 @@ export default function MonthEndPage() {
 
       {data && (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 tabular-nums">
-            <Card>
-              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Sales ({data.period_label})</div>
-              <div className="text-xl font-bold text-slate-900 mt-1">{formatCurrency(data.summary.sales_total)}</div>
-              <div className="text-xs text-slate-600 mt-1">{data.summary.invoice_count} invoices</div>
-            </Card>
-            <Card>
-              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Purchases</div>
-              <div className="text-xl font-bold text-slate-900 mt-1">{formatCurrency(data.summary.purchase_total)}</div>
-              <div className="text-xs text-slate-600 mt-1">{data.summary.purchase_count} receipts</div>
-            </Card>
-            <Card>
-              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Collections</div>
-              <div className="text-xl font-bold text-emerald-800 mt-1">{formatCurrency(data.summary.collections_total)}</div>
-              <div className="text-xs text-slate-600 mt-1">Outstanding: {formatCurrency(data.summary.outstanding_total)}</div>
-            </Card>
-            <Card>
-              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Production Output</div>
-              <div className="text-xl font-bold text-slate-900 mt-1">{data.summary.good_output_packets} pkts</div>
-              <div className="text-xs text-slate-600 mt-1">
-                {data.summary.production_batches} batches | {data.summary.variance_alerts} alerts
-              </div>
-            </Card>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <MetricCard
+              label={`Sales (${data.period_label})`}
+              value={formatCurrency(data.summary.sales_total)}
+              context={`${data.summary.invoice_count} posted invoices`}
+              tone="brand"
+              icon={<ShoppingBagIcon className="w-4 h-4" />}
+            />
+            <MetricCard
+              label="Purchases"
+              value={formatCurrency(data.summary.purchase_total)}
+              context={`${data.summary.purchase_count} receipts`}
+              tone="neutral"
+            />
+            <MetricCard
+              label="Collections"
+              value={formatCurrency(data.summary.collections_total)}
+              context={`Outstanding: ${formatCurrency(data.summary.outstanding_total)}`}
+              tone="success"
+              icon={<CreditCardIcon className="w-4 h-4" />}
+            />
+            <MetricCard
+              label="Production Output"
+              value={`${data.summary.good_output_packets} pkts`}
+              context={`${data.summary.production_batches} batches · ${data.summary.variance_alerts} alerts`}
+              tone={data.summary.variance_alerts > 0 ? 'warning' : 'success'}
+              icon={<FactoryIcon className="w-4 h-4" />}
+            />
           </div>
 
           <Card
             title={`Month-End Closing Checklist - ${data.period_label}`}
             actions={
-              <Badge variant={data.ready_for_audit ? 'success' : 'danger'}>
+              <Badge dot variant={data.ready_for_audit ? 'success' : 'danger'}>
                 {data.status_label}
               </Badge>
             }
@@ -128,8 +142,11 @@ export default function MonthEndPage() {
             <div className="divide-y divide-slate-200">
               {data.checklist.map((item) => (
                 <div key={item.key} className="flex items-center justify-between py-2.5 text-sm">
-                  <span className="font-medium text-slate-800">{item.label}</span>
-                  <Badge variant={item.passed ? 'success' : 'danger'}>
+                  <div className="flex items-center gap-2">
+                    <CheckCircleIcon className={`w-4 h-4 ${item.passed ? 'text-emerald-600' : 'text-red-600'}`} />
+                    <span className="font-medium text-slate-800">{item.label}</span>
+                  </div>
+                  <Badge dot variant={item.passed ? 'success' : 'danger'}>
                     {item.passed ? 'PASSED' : 'ACTION REQUIRED'}
                   </Badge>
                 </div>

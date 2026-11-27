@@ -1,18 +1,17 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { customerService } from '@/services/customer.service';
 import { receivableService } from '@/services/finance.service';
 import { formatCurrency, formatDate } from '@/utils/format';
-import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { ChevronLeftIcon } from '@/components/ui/Icons';
+import { FilterBar } from '@/components/ui/FilterBar';
 import { Input } from '@/components/ui/Input';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { Select } from '@/components/ui/Select';
 import { TableSkeleton } from '@/components/ui/Skeleton';
 
 export default function CustomerStatementPage() {
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [customerId, setCustomerId] = useState(searchParams.get('customerId') || '');
   const [dateFrom, setDateFrom] = useState('');
@@ -35,19 +34,19 @@ export default function CustomerStatementPage() {
 
   return (
     <div className="space-y-5 max-w-5xl">
-      <div className="flex items-center gap-3 pb-4 border-b border-slate-300/80">
-        <Button variant="secondary" size="sm" onClick={() => navigate('/receivables')}>
-          <ChevronLeftIcon className="w-4 h-4" />
-          Back
-        </Button>
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">Customer Statement</h1>
-          <p className="text-xs text-slate-600 mt-0.5">Chronological Debit and Credit account ledger</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Customer Statement"
+        subtitle="Chronological Debit and Credit account ledger across invoices, credit notes, and receipts"
+        breadcrumbs={[
+          { label: 'Sales', to: '/receivables' },
+          { label: 'Receivables', to: '/receivables' },
+          { label: 'Statement' },
+        ]}
+        backTo="/receivables"
+      />
 
-      <Card>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <FilterBar label="Account">
+        <div className="w-64">
           <Select
             label="Customer"
             value={customerId}
@@ -58,10 +57,14 @@ export default function CustomerStatementPage() {
               label: `${c.customer_code} - ${c.name}`,
             }))}
           />
+        </div>
+        <div className="w-40">
           <Input label="Date From" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+        </div>
+        <div className="w-40">
           <Input label="Date To" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
         </div>
-      </Card>
+      </FilterBar>
 
       {isLoading && <TableSkeleton columns={7} rows={5} />}
 
@@ -85,7 +88,7 @@ export default function CustomerStatementPage() {
 
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left tabular-nums">
-              <thead className="text-[11px] uppercase text-slate-600 bg-slate-100 border-b border-slate-200">
+              <thead className="text-[11px] uppercase text-slate-600 bg-slate-100/90 border-b border-slate-200">
                 <tr>
                   <th className="px-4 py-2.5">Date</th>
                   <th className="px-4 py-2.5">Type</th>
@@ -105,7 +108,7 @@ export default function CustomerStatementPage() {
                   </tr>
                 ) : (
                   statement.entries.map((entry, idx) => (
-                    <tr key={idx}>
+                    <tr key={idx} className="hover:bg-slate-50">
                       <td className="px-4 py-2.5">{formatDate(entry.date)}</td>
                       <td className="px-4 py-2.5 text-xs font-semibold">{entry.document_type}</td>
                       <td className="px-4 py-2.5 font-mono font-medium text-brand-600">{entry.document_number}</td>
@@ -113,7 +116,7 @@ export default function CustomerStatementPage() {
                       <td className="px-4 py-2.5 text-right">
                         {entry.debit > 0 ? formatCurrency(entry.debit) : '-'}
                       </td>
-                      <td className="px-4 py-2.5 text-right text-emerald-800">
+                      <td className="px-4 py-2.5 text-right text-emerald-700">
                         {entry.credit > 0 ? formatCurrency(entry.credit) : '-'}
                       </td>
                       <td className="px-4 py-2.5 text-right font-semibold">{formatCurrency(entry.balance)}</td>
