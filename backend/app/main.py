@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+import logging
+import os
+import sys
+import threading
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -35,9 +40,38 @@ from app.core.database import engine
 from app.models import Base
 
 
+logger = logging.getLogger(__name__)
+_db_ready = False
+_db_ready_lock = threading.Lock()
+
+
+def _ensure_database_ready() -> None:
+    global _db_ready
+    if _db_ready:
+        return
+    with _db_ready_lock:
+        if _db_ready:
+            return
+        Base.metadata.create_all(bind=engine)
+        should_seed = settings.AUTO_SEED_DEMO or (
+            bool(os.environ.get("VERCEL")) and settings.DATABASE_URL == "sqlite:////tmp/o2a.db"
+        )
+        if should_seed:
+            root_dir = str(Path(__file__).resolve().parents[2])
+            if root_dir not in sys.path:
+                sys.path.insert(0, root_dir)
+            try:
+                from seed.seed_data import seed
+
+                seed()
+            except Exception as exc:
+                logger.warning("Auto-seed skipped: %s", exc)
+        _db_ready = True
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    Base.metadata.create_all(bind=engine)
+    _ensure_database_ready()
     yield
 
 
@@ -47,6 +81,13 @@ app = FastAPI(
     version=settings.VERSION,
     lifespan=lifespan,
 )
+
+
+@app.middleware("http")
+async def ensure_serverless_db(request: Request, call_next):
+    if os.environ.get("VERCEL"):
+        _ensure_database_ready()
+    return await call_next(request)
 
 app.add_middleware(
     CORSMiddleware,

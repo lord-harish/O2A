@@ -43,3 +43,6 @@ firebase-service-account.json
 # OS
 .DS_Store
 Thumbs.db
+
+# Vercel
+.vercel/

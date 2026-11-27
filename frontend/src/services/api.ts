@@ -1,8 +1,11 @@
 import axios from 'axios';
 import { firebaseAuth } from '@/config/firebase';
 
+const rawApiBase = (import.meta.env.VITE_API_URL as string | undefined)?.trim();
+export const API_BASE_URL = rawApiBase ? rawApiBase.replace(/\/+$/, '') : '/api';
+
 const api = axios.create({
-  baseURL: '/api',
+  baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },

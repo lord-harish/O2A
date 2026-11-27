@@ -1,4 +1,4 @@
-import api from '@/services/api';
+import api, { API_BASE_URL } from '@/services/api';
 import type {
   CompanySettings,
   Dispatch,
@@ -102,7 +102,10 @@ export const invoiceService = {
     return res.data;
   },
   getSharePdfUrl(shareToken: string): string {
-    return `${window.location.origin}/api/invoices/shared/${shareToken}/pdf`;
+    const base = API_BASE_URL.startsWith('http')
+      ? API_BASE_URL
+      : `${window.location.origin}${API_BASE_URL}`;
+    return `${base}/invoices/shared/${shareToken}/pdf`;
   },
 };
 

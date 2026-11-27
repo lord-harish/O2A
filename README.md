@@ -184,6 +184,21 @@ pytest tests/ -v
 
 ---
 
+## 13A. Deploying to Vercel
+
+O2A is configured via root [vercel.json](vercel.json) to deploy both the Vite frontend (`frontend/dist`) and the FastAPI serverless API (`api/index.py`) in a single Vercel project:
+
+1. Import the repository into Vercel with **Root Directory** left as `.` (repo root).
+2. Configure environment variables in **Vercel Project Settings → Environment Variables**:
+   - `DATABASE_URL`: Managed PostgreSQL connection string (e.g. Neon, Supabase, or Vercel Postgres). (`postgres://` and `postgresql://` URLs are automatically normalized to `postgresql+psycopg://`).
+   - `SECRET_KEY`: Strong random JWT signing secret.
+   - `AUTO_SEED_DEMO`: Set to `true` on initial deploy if you want O2A to automatically seed the demo roles/users/data into an empty database.
+   - `FIREBASE_PROJECT_ID` (defaults to `o2a-f25ff`) and optionally `FIREBASE_SERVICE_ACCOUNT_JSON`.
+3. Add your deployed Vercel domain (`https://<your-app>.vercel.app`) to **Firebase Console → Authentication → Settings → Authorized domains** if using Google sign-in.
+4. *(Alternative split deploy)*: If you deploy only `frontend/` on Vercel (Root Directory = `frontend`) against an external FastAPI host, [frontend/vercel.json](frontend/vercel.json) handles SPA routing and you can set `VITE_API_URL=https://<your-backend-host>/api` in Vercel.
+
+---
+
 ## 14. Test Credentials
 
 | Role | Email | Password |
